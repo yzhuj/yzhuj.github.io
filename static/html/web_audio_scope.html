@@ -299,21 +299,34 @@
 
         <div id="spectrum-controls" class="display-contents panel-hidden">
           <div class="control stepper-control">
-            <label>FFT size</label>
+            <label>Window length</label>
             <div class="stepper">
-              <output class="stepper-value" id="fftSizeValue">8192</output>
+              <output class="stepper-value" id="fftWindowValue">200 ms</output>
               <div class="stepper-btns">
-                <button type="button" class="stepper-btn" id="fftSizeDown" aria-label="Decrease FFT size">−</button>
-                <button type="button" class="stepper-btn" id="fftSizeUp" aria-label="Increase FFT size">+</button>
+                <button type="button" class="stepper-btn" id="fftWindowDown" aria-label="Decrease FFT window length">−</button>
+                <button type="button" class="stepper-btn" id="fftWindowUp" aria-label="Increase FFT window length">+</button>
               </div>
             </div>
-            <select id="fftSize" class="sr-only" tabindex="-1" aria-hidden="true">
-              <option value="512">512</option>
-              <option value="1024">1024</option>
-              <option value="2048">2048</option>
-              <option value="4096">4096</option>
-              <option value="8192" selected>8192</option>
-              <option value="16384">16384</option>
+            <select id="fftWindow" class="sr-only" tabindex="-1" aria-hidden="true">
+              <option value="0.01">10 ms</option>
+              <option value="0.02">20 ms</option>
+              <option value="0.05">50 ms</option>
+              <option value="0.1">100 ms</option>
+              <option value="0.2" selected>200 ms</option>
+              <option value="0.5">500 ms</option>
+              <option value="1">1 s</option>
+              <option value="2">2 s</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="windowType">Window</label>
+            <select id="windowType">
+              <option value="rectangular">Rectangular</option>
+              <option value="hann" selected>Hann</option>
+              <option value="hamming">Hamming</option>
+              <option value="blackman">Blackman</option>
+              <option value="blackman-harris">Blackman–Harris</option>
+              <option value="flattop">Flat-top</option>
             </select>
           </div>
           <div class="control stepper-control">
@@ -417,8 +430,8 @@
           <div class="readout-value" id="measurePeakDb">—</div>
         </div>
         <div class="readout">
-          <div class="readout-label">FFT size</div>
-          <div class="readout-value" id="measureFftSize">—</div>
+          <div class="readout-label">Freq bin</div>
+          <div class="readout-value" id="measureFreqBin">—</div>
         </div>
         <div class="readout">
           <div class="readout-label">Sample rate</div>
@@ -433,16 +446,93 @@
     const ctx = canvas.getContext("2d");
     const $ = (id) => document.getElementById(id);
 
+    // --- Colors from CSS variables ------------------------------------------
+    const cssVars = getComputedStyle(document.documentElement);
+    const cssColor = (name, fallback) =>
+      cssVars.getPropertyValue(name).trim() || fallback;
+    const COLORS = {
+      canvasBg: cssColor("--canvas-bg", "#000000"),
+      grid: cssColor("--grid", "#2a2a2a"),
+      gridAxis: cssColor("--grid-axis", "#3a3a3a"),
+      text: cssColor("--text", "#ffffff"),
+      trace: cssColor("--trace", "#70f5a4"),
+      traceFill: "rgba(112, 245, 164, 0.18)",
+      border: "#555555",
+      trigger: "#ffe14a",
+      badgeBg: "rgba(0, 0, 0, 0.82)",
+    };
+
+    // --- Cached DOM ---------------------------------------------------------
+    const el = {
+      input: $("input"),
+      time: $("time"),
+      volts: $("volts"),
+      triggerMode: $("triggerMode"),
+      triggerValue: $("triggerValue"),
+      span: $("span"),
+      dbDiv: $("dbDiv"),
+      refLevel: $("refLevel"),
+      fftWindow: $("fftWindow"),
+      windowType: $("windowType"),
+      averages: $("averages"),
+      pause: $("pause"),
+      single: $("single"),
+      tabScope: $("tab-scope"),
+      tabSpectrum: $("tab-spectrum"),
+      scopeControls: $("scope-controls"),
+      spectrumControls: $("spectrum-controls"),
+      readoutsScope: $("readouts-scope"),
+      readoutsSpectrum: $("readouts-spectrum"),
+      measureFrequency: $("measureFrequency"),
+      measureVpp: $("measureVpp"),
+      measureRms: $("measureRms"),
+      measureRate: $("measureRate"),
+      measurePeakFreq: $("measurePeakFreq"),
+      measurePeakDb: $("measurePeakDb"),
+      measureFreqBin: $("measureFreqBin"),
+      measureSpecRate: $("measureSpecRate"),
+    };
+
     // --- Constants -----------------------------------------------------------
     const H_DIVS = 10;
     const V_DIVS = 8;
     const VERTICAL_FULL_SCALE_DIVS = 4;
-    const CAPTURE_SIZE = 2048;
     // Longest sweep is 250 ms/div × 10 divs (2.5 s); keep headroom for trigger search.
     const RING_SECONDS = 6;
     const DEFAULT_SAMPLE_RATE = 48000;
     const GENERATOR_VPP = 2;
     const GENERATOR_FREQUENCY = 1000;
+    const FFT_SIZE_MIN = 256;
+    const FFT_SIZE_MAX = 262144;
+    const WORKLET_BATCH_SAMPLES = 2048;
+    const CAPTURE_WORKLET_SOURCE = `
+class ScopeCaptureProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this._buf = new Float32Array(${WORKLET_BATCH_SAMPLES});
+    this._filled = 0;
+  }
+  process(inputs) {
+    const channel = inputs[0] && inputs[0][0];
+    if (!channel || !channel.length) return true;
+    let offset = 0;
+    while (offset < channel.length) {
+      const space = this._buf.length - this._filled;
+      const take = Math.min(space, channel.length - offset);
+      this._buf.set(channel.subarray(offset, offset + take), this._filled);
+      this._filled += take;
+      offset += take;
+      if (this._filled === this._buf.length) {
+        const copy = this._buf.slice();
+        this.port.postMessage(copy, [copy.buffer]);
+        this._filled = 0;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("scope-capture", ScopeCaptureProcessor);
+`;
 
     // --- State ---------------------------------------------------------------
     let viewMode = "scope"; // "scope" | "spectrum"
@@ -452,6 +542,7 @@
     let outputNode = null;
     let captureNode = null;
     let captureMute = null;
+    let captureGraphPromise = null;
     let stream = null;
     let lastFrameTime = 0;
     let phase = 0;
@@ -470,6 +561,25 @@
     let fullScaleVolts = 1 * VERTICAL_FULL_SCALE_DIVS;
     let windowSampleCount = Math.max(2, Math.round(0.001 * H_DIVS * sampleRate));
 
+    // Scratch / cached buffers (resized on demand).
+    let scratchSearch = null;
+    let scratchWindow = null;
+    let scratchSpectrumTime = null;
+    let scratchMagnitudesDb = null;
+    let fftReal = null;
+    let fftImag = null;
+    let fftPower = null;
+    let fftWindowCoef = null;
+    let fftWindowNorm = 1;
+    let fftWindowCacheKey = "";
+    let fftTwiddles = null;
+    let peakYs = null;
+
+    // Offscreen grid layer.
+    const gridCanvas = document.createElement("canvas");
+    const gridCtx = gridCanvas.getContext("2d");
+    let gridCacheKey = "";
+
     const settings = {
       timePerDiv: 0.001,
       voltsPerDiv: 1,
@@ -479,7 +589,8 @@
       freqSpan: 5000,
       dbPerDiv: 15,
       refLevelDb: 0,
-      fftSize: 8192,
+      windowSeconds: 0.2,
+      windowType: "hann",
       averages: 1,
     };
 
@@ -490,7 +601,6 @@
       }
       return hz.toFixed(1) + " Hz";
     }
-
 
     function trimNum(value, digits) {
       if (Math.abs(value) < 1e-12) return "0";
@@ -521,6 +631,36 @@
       return trimNum(scaled, digits);
     }
 
+    function ensureFloat32(buf, size) {
+      return buf && buf.length === size ? buf : new Float32Array(size);
+    }
+
+    function nextPow2(n) {
+      let p = 1;
+      while (p < n) p <<= 1;
+      return p;
+    }
+
+    function spectrumFftSize() {
+      const windowSamples = Math.max(
+        2,
+        Math.round(settings.windowSeconds * sampleRate)
+      );
+      return Math.min(
+        FFT_SIZE_MAX,
+        Math.max(FFT_SIZE_MIN, nextPow2(windowSamples))
+      );
+    }
+
+    function spectrumWindowSamples() {
+      const fftSize = spectrumFftSize();
+      const n = Math.max(2, Math.round(settings.windowSeconds * sampleRate));
+      return Math.min(n, fftSize);
+    }
+
+    function actualFreqBinHz() {
+      return sampleRate / spectrumFftSize();
+    }
 
     // Plot inset for tick numbers + side unit labels.
     const PLOT_MARGIN = { left: 120, right: 90, top: 48, bottom: 70 };
@@ -531,30 +671,31 @@
       h: canvas.height - PLOT_MARGIN.top - PLOT_MARGIN.bottom,
     };
 
-
     function syncGeneratorSettings() {
-      const mode = $("input").value;
+      const mode = el.input.value;
       if (mode === "sine" || mode === "triangle") {
         settings.wave = mode;
       }
     }
 
+    // Sample units match the capture/generator buffers (volts ≈ sample * fullScaleVolts).
     function sampleToY(sample, plot) {
-      const scale = fullScaleVolts;
       return (
         plot.y +
         plot.h / 2 -
-        (sample / scale) * plot.h * VERTICAL_FULL_SCALE_DIVS
+        (sample / fullScaleVolts) * plot.h * VERTICAL_FULL_SCALE_DIVS
       );
     }
 
-
+    function voltsToY(volts, plot) {
+      return sampleToY(volts / fullScaleVolts, plot);
+    }
 
     function clearScopeReadouts() {
-      $("measureFrequency").textContent = "—";
-      $("measureVpp").textContent = "—";
-      $("measureRms").textContent = "—";
-      $("measureRate").textContent = audioCtx
+      el.measureFrequency.textContent = "—";
+      el.measureVpp.textContent = "—";
+      el.measureRms.textContent = "—";
+      el.measureRate.textContent = audioCtx
         ? Math.round(sampleRate / 1000) + " kHz"
         : "simulated";
     }
@@ -581,14 +722,13 @@
     }
 
     function clearRing() {
-      ringBuffer.fill(0);
       ringWrite = 0;
       ringFilled = 0;
     }
 
-    function copyRecentFromRing(count) {
+    function copyRecentFromRing(count, into) {
       const n = Math.min(count, ringFilled);
-      const out = new Float32Array(n);
+      const out = ensureFloat32(into, n);
       if (n === 0) return out;
 
       const len = ringBuffer.length;
@@ -613,28 +753,56 @@
       }
     }
 
-    function ensureCaptureGraph() {
-      if (captureNode) return;
+    function micErrorMessage(error) {
+      const name = error && error.name;
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        return "MIC PERMISSION DENIED";
+      }
+      return "NO MICROPHONE FOUND";
+    }
 
-      captureNode = audioCtx.createScriptProcessor(CAPTURE_SIZE, 1, 1);
-      captureMute = audioCtx.createGain();
-      captureMute.gain.value = 0;
-      captureNode.onaudioprocess = (event) => {
-        if (!generatorMode) {
-          pushToRing(event.inputBuffer.getChannelData(0));
+    function ensureCaptureGraph() {
+      if (captureNode) return Promise.resolve();
+      if (captureGraphPromise) return captureGraphPromise;
+
+      captureGraphPromise = (async () => {
+        if (!audioCtx.audioWorklet) {
+          throw new Error("AudioWorklet unavailable");
         }
-      };
-      captureNode.connect(captureMute);
-      captureMute.connect(audioCtx.destination);
+
+        // data: works on file://; blob: is blocked (null origin / CORS).
+        const url =
+          "data:text/javascript;charset=utf-8," +
+          encodeURIComponent(CAPTURE_WORKLET_SOURCE);
+        await audioCtx.audioWorklet.addModule(url);
+
+        captureNode = new AudioWorkletNode(audioCtx, "scope-capture", {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          channelCount: 1,
+          outputChannelCount: [1],
+        });
+        captureNode.port.onmessage = (event) => {
+          if (!generatorMode) pushToRing(event.data);
+        };
+
+        captureMute = audioCtx.createGain();
+        captureMute.gain.value = 0;
+        captureNode.connect(captureMute);
+        captureMute.connect(audioCtx.destination);
+      })().catch((error) => {
+        captureGraphPromise = null;
+        throw error;
+      });
+
+      return captureGraphPromise;
     }
 
     function ensureAudioContext() {
       if (audioCtx) return true;
 
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) {
-        return false;
-      }
+      if (!AudioContextClass) return false;
 
       audioCtx = new AudioContextClass();
       sampleRate = audioCtx.sampleRate;
@@ -643,7 +811,7 @@
         Math.round(settings.timePerDiv * H_DIVS * sampleRate)
       );
       resizeRingBufferIfNeeded();
-      ensureCaptureGraph();
+      gridCacheKey = "";
       return true;
     }
 
@@ -651,72 +819,65 @@
       audioInputGeneration += 1;
       disconnectCurrentSource();
       clearRing();
-      syncGeneratorSettings();
       micStatusMessage = null;
     }
 
-    function setupMicrophone() {
+    async function setupMicrophone() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         micStatusMessage = "NO MICROPHONE FOUND";
         return;
       }
 
-      if (!ensureAudioContext()) {
-        micStatusMessage = "NO MICROPHONE FOUND";
-        return;
-      }
-      if (audioCtx.state === "suspended") audioCtx.resume();
-
-      const generation = ++audioInputGeneration;
-      disconnectCurrentSource();
-      clearRing();
-      ensureCaptureGraph();
       micStatusMessage = "REQUESTING MICROPHONE…";
 
-      navigator.mediaDevices
-        .getUserMedia({
-          audio: {
-            autoGainControl: false,
-            echoCancellation: false,
-            noiseSuppression: false,
-          },
-        })
-        .then((mediaStream) => {
-          if (generation !== audioInputGeneration || generatorMode) {
-            mediaStream.getTracks().forEach((track) => track.stop());
-            return;
-          }
+      try {
+        if (!ensureAudioContext()) {
+          micStatusMessage = "NO MICROPHONE FOUND";
+          return;
+        }
+        if (audioCtx.state === "suspended") await audioCtx.resume();
 
-          if (audioCtx.state === "suspended") audioCtx.resume();
+        const generation = ++audioInputGeneration;
+        disconnectCurrentSource();
+        clearRing();
 
-          stream = mediaStream;
-          outputNode = audioCtx.createMediaStreamSource(mediaStream);
-          outputNode.connect(captureNode);
-          micStatusMessage = null;
-        })
-        .catch((error) => {
+        await ensureCaptureGraph();
+        if (generation !== audioInputGeneration) return;
+
+        let mediaStream;
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              autoGainControl: false,
+              echoCancellation: false,
+              noiseSuppression: false,
+            },
+          });
+        } catch (error) {
           if (generation !== audioInputGeneration || generatorMode) return;
-          const name = error && error.name;
-          if (
-            name === "NotFoundError" ||
-            name === "DevicesNotFoundError" ||
-            name === "OverconstrainedError"
-          ) {
-            micStatusMessage = "NO MICROPHONE FOUND";
-          } else if (
-            name === "NotAllowedError" ||
-            name === "PermissionDeniedError"
-          ) {
-            micStatusMessage = "MIC PERMISSION DENIED";
-          } else {
-            micStatusMessage = "NO MICROPHONE FOUND";
-          }
-        });
+          micStatusMessage = micErrorMessage(error);
+          return;
+        }
+
+        if (generation !== audioInputGeneration || generatorMode) {
+          mediaStream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+
+        stream = mediaStream;
+        outputNode = audioCtx.createMediaStreamSource(mediaStream);
+        outputNode.connect(captureNode);
+        micStatusMessage = null;
+      } catch (_) {
+        micStatusMessage = "NO MICROPHONE FOUND";
+      }
     }
 
     function setupAudio() {
       syncGeneratorSettings();
-      generatorMode = $("input").value !== "microphone";
+      generatorMode = el.input.value !== "microphone";
       if (generatorMode) {
         setupGenerator();
       } else {
@@ -732,8 +893,8 @@
       if (Math.abs(volts) < 1e-9) volts = 0;
       settings.triggerVolts = volts;
       const label = (Math.round(volts * 10) / 10).toFixed(1) + " V";
-      $("triggerValue").value = label;
-      $("triggerValue").textContent = label;
+      el.triggerValue.value = label;
+      el.triggerValue.textContent = label;
     }
 
     function bumpTriggerLevel(deltaSteps) {
@@ -743,45 +904,49 @@
     }
 
     function readSettings() {
-      settings.timePerDiv = Number($("time").value);
-      settings.voltsPerDiv = Number($("volts").value);
-      settings.triggerMode = $("triggerMode").value;
-      settings.freqSpan = Number($("span").value);
-      settings.dbPerDiv = Number($("dbDiv").value);
-      settings.refLevelDb = Number($("refLevel").value);
-      const nextFftSize = Number($("fftSize").value);
-      const nextAverages = Number($("averages").value);
+      settings.timePerDiv = Number(el.time.value);
+      settings.voltsPerDiv = Number(el.volts.value);
+      settings.triggerMode = el.triggerMode.value;
+      settings.freqSpan = Number(el.span.value);
+      settings.dbPerDiv = Number(el.dbDiv.value);
+      settings.refLevelDb = Number(el.refLevel.value);
+      const nextWindowSeconds = Number(el.fftWindow.value);
+      const nextWindowType = el.windowType.value;
+      const nextAverages = Number(el.averages.value);
       if (
-        nextFftSize !== settings.fftSize ||
+        nextWindowSeconds !== settings.windowSeconds ||
+        nextWindowType !== settings.windowType ||
         nextAverages !== settings.averages
       ) {
         spectrumAvgPower = null;
         spectrumAvgCount = 0;
       }
-      settings.fftSize = nextFftSize;
+      settings.windowSeconds = nextWindowSeconds;
+      settings.windowType = nextWindowType;
       settings.averages = nextAverages;
       fullScaleVolts = settings.voltsPerDiv * VERTICAL_FULL_SCALE_DIVS;
       windowSampleCount = Math.max(
         2,
         Math.round(settings.timePerDiv * H_DIVS * sampleRate)
       );
-      syncGeneratorSettings();
       clampTriggerLevel();
+      gridCacheKey = "";
     }
 
     function setViewMode(mode) {
       viewMode = mode;
       const scopeActive = mode === "scope";
 
-      $("tab-scope").classList.toggle("active", scopeActive);
-      $("tab-spectrum").classList.toggle("active", !scopeActive);
-      $("tab-scope").setAttribute("aria-selected", String(scopeActive));
-      $("tab-spectrum").setAttribute("aria-selected", String(!scopeActive));
+      el.tabScope.classList.toggle("active", scopeActive);
+      el.tabSpectrum.classList.toggle("active", !scopeActive);
+      el.tabScope.setAttribute("aria-selected", String(scopeActive));
+      el.tabSpectrum.setAttribute("aria-selected", String(!scopeActive));
 
-      $("scope-controls").classList.toggle("panel-hidden", !scopeActive);
-      $("spectrum-controls").classList.toggle("panel-hidden", scopeActive);
-      $("readouts-scope").classList.toggle("panel-hidden", !scopeActive);
-      $("readouts-spectrum").classList.toggle("panel-hidden", scopeActive);
+      el.scopeControls.classList.toggle("panel-hidden", !scopeActive);
+      el.spectrumControls.classList.toggle("panel-hidden", scopeActive);
+      el.readoutsScope.classList.toggle("panel-hidden", !scopeActive);
+      el.readoutsSpectrum.classList.toggle("panel-hidden", scopeActive);
+      gridCacheKey = "";
     }
 
     function createStepper({ valueId, selectId, downId, upId }) {
@@ -810,73 +975,15 @@
 
       $(downId).addEventListener("click", () => applyIndex(index - 1));
       $(upId).addEventListener("click", () => applyIndex(index + 1));
-
-      return {
-        setValue(value) {
-          const next = steps.findIndex((step) => step.value === String(value));
-          applyIndex(next < 0 ? 0 : next, { silent: true });
-        },
-      };
     }
 
     // --- Drawing -------------------------------------------------------------
-    function drawGrid(width, height, { crosshair = false, mode = "scope" } = {}) {
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, width, height);
-
-      const plot = plotArea;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(plot.x, plot.y, plot.w, plot.h);
-      ctx.clip();
-
-      ctx.strokeStyle = "#2a2a2a";
-      ctx.lineWidth = 1;
-
-      for (let i = 0; i <= H_DIVS; i++) {
-        const x = plot.x + (i * plot.w) / H_DIVS;
-        ctx.beginPath();
-        ctx.moveTo(x, plot.y);
-        ctx.lineTo(x, plot.y + plot.h);
-        ctx.stroke();
-      }
-
-      for (let i = 0; i <= V_DIVS; i++) {
-        const y = plot.y + (i * plot.h) / V_DIVS;
-        ctx.beginPath();
-        ctx.moveTo(plot.x, y);
-        ctx.lineTo(plot.x + plot.w, y);
-        ctx.stroke();
-      }
-
-      if (crosshair) {
-        ctx.strokeStyle = "#3a3a3a";
-        ctx.beginPath();
-        ctx.moveTo(plot.x + plot.w / 2, plot.y);
-        ctx.lineTo(plot.x + plot.w / 2, plot.y + plot.h);
-        ctx.moveTo(plot.x, plot.y + plot.h / 2);
-        ctx.lineTo(plot.x + plot.w, plot.y + plot.h / 2);
-        ctx.stroke();
-      }
-
-      ctx.restore();
-
-      // Plot border
-      ctx.strokeStyle = "#555555";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(plot.x + 0.5, plot.y + 0.5, plot.w - 1, plot.h - 1);
-
-      drawAxisTicks(plot, mode);
-      return plot;
-    }
-
-    function drawAxisTicks(plot, mode) {
-      ctx.save();
-      ctx.strokeStyle = "#ffffff";
-      ctx.fillStyle = "#ffffff";
-      ctx.lineWidth = 1;
-      ctx.font = "28px ui-monospace, SFMono-Regular, Menlo, monospace";
+    function drawAxisTicksOn(target, plot, mode) {
+      target.save();
+      target.strokeStyle = COLORS.text;
+      target.fillStyle = COLORS.text;
+      target.lineWidth = 1;
+      target.font = "28px ui-monospace, SFMono-Regular, Menlo, monospace";
 
       const yScale =
         mode === "scope"
@@ -889,74 +996,149 @@
       const xScale =
         mode === "scope" ? scopeTimeScale() : spectrumHzScale(maxHz);
 
-      // Y ticks + bare numbers
-      ctx.textAlign = "right";
+      target.textAlign = "right";
       for (let i = 0; i <= V_DIVS; i++) {
         const y = plot.y + (i * plot.h) / V_DIVS;
-        ctx.beginPath();
-        ctx.moveTo(plot.x - 10, y);
-        ctx.lineTo(plot.x, y);
-        ctx.stroke();
+        target.beginPath();
+        target.moveTo(plot.x - 10, y);
+        target.lineTo(plot.x, y);
+        target.stroke();
 
         const value =
           mode === "scope"
             ? fullScaleVolts * (1 - (2 * i) / V_DIVS)
             : settings.refLevelDb - i * settings.dbPerDiv;
         const label =
-          mode === "scope"
-            ? formatTickNumber(value, yScale)
-            : String(value);
+          mode === "scope" ? formatTickNumber(value, yScale) : String(value);
 
-        ctx.textBaseline =
+        target.textBaseline =
           i === 0 ? "top" : i === V_DIVS ? "bottom" : "middle";
-        ctx.fillText(label, plot.x - 14, y);
+        target.fillText(label, plot.x - 14, y);
       }
 
-      // X ticks + bare numbers
-      ctx.textBaseline = "top";
+      target.textBaseline = "top";
       for (let i = 0; i <= H_DIVS; i++) {
         const x = plot.x + (i * plot.w) / H_DIVS;
-        ctx.beginPath();
-        ctx.moveTo(x, plot.y + plot.h);
-        ctx.lineTo(x, plot.y + plot.h + 10);
-        ctx.stroke();
+        target.beginPath();
+        target.moveTo(x, plot.y + plot.h);
+        target.lineTo(x, plot.y + plot.h + 10);
+        target.stroke();
 
         const value =
           mode === "scope"
             ? i * settings.timePerDiv
             : (i / H_DIVS) * maxHz;
 
-        if (i === 0) ctx.textAlign = "left";
-        else if (i === H_DIVS) ctx.textAlign = "right";
-        else ctx.textAlign = "center";
+        if (i === 0) target.textAlign = "left";
+        else if (i === H_DIVS) target.textAlign = "right";
+        else target.textAlign = "center";
 
-        ctx.fillText(formatTickNumber(value, xScale), x, plot.y + plot.h + 14);
+        target.fillText(
+          formatTickNumber(value, xScale),
+          x,
+          plot.y + plot.h + 14
+        );
       }
 
-      // Unit labels off to the side (not centered on the axis)
-      ctx.font = "600 28px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.textAlign = "right";
-      ctx.textBaseline = "bottom";
-      ctx.fillText(yScale.unit, plot.x - 14, plot.y - 10);
+      target.font = "600 28px ui-monospace, SFMono-Regular, Menlo, monospace";
+      target.textAlign = "right";
+      target.textBaseline = "bottom";
+      target.fillText(yScale.unit, plot.x - 14, plot.y - 10);
 
-      ctx.textAlign = "left";
-      ctx.textBaseline = "top";
-      ctx.fillText(
+      target.textAlign = "left";
+      target.textBaseline = "top";
+      target.fillText(
         xScale.unit,
         plot.x + plot.w + 16,
         plot.y + plot.h + 14
       );
 
-      ctx.restore();
+      target.restore();
+    }
+
+    function paintGridLayer(width, height, { crosshair = false, mode = "scope" } = {}) {
+      const key = [
+        mode,
+        crosshair ? 1 : 0,
+        settings.timePerDiv,
+        settings.voltsPerDiv,
+        fullScaleVolts,
+        settings.freqSpan,
+        settings.dbPerDiv,
+        settings.refLevelDb,
+        sampleRate,
+        width,
+        height,
+      ].join("|");
+
+      if (key === gridCacheKey) return plotArea;
+
+      gridCanvas.width = width;
+      gridCanvas.height = height;
+      const g = gridCtx;
+      const plot = plotArea;
+
+      g.fillStyle = COLORS.canvasBg;
+      g.fillRect(0, 0, width, height);
+
+      g.save();
+      g.beginPath();
+      g.rect(plot.x, plot.y, plot.w, plot.h);
+      g.clip();
+
+      g.strokeStyle = COLORS.grid;
+      g.lineWidth = 1;
+
+      for (let i = 0; i <= H_DIVS; i++) {
+        const x = plot.x + (i * plot.w) / H_DIVS;
+        g.beginPath();
+        g.moveTo(x, plot.y);
+        g.lineTo(x, plot.y + plot.h);
+        g.stroke();
+      }
+
+      for (let i = 0; i <= V_DIVS; i++) {
+        const y = plot.y + (i * plot.h) / V_DIVS;
+        g.beginPath();
+        g.moveTo(plot.x, y);
+        g.lineTo(plot.x + plot.w, y);
+        g.stroke();
+      }
+
+      if (crosshair) {
+        g.strokeStyle = COLORS.gridAxis;
+        g.beginPath();
+        g.moveTo(plot.x + plot.w / 2, plot.y);
+        g.lineTo(plot.x + plot.w / 2, plot.y + plot.h);
+        g.moveTo(plot.x, plot.y + plot.h / 2);
+        g.lineTo(plot.x + plot.w, plot.y + plot.h / 2);
+        g.stroke();
+      }
+
+      g.restore();
+
+      g.strokeStyle = COLORS.border;
+      g.lineWidth = 1;
+      g.strokeRect(plot.x + 0.5, plot.y + 0.5, plot.w - 1, plot.h - 1);
+
+      drawAxisTicksOn(g, plot, mode);
+      gridCacheKey = key;
+      return plot;
+    }
+
+    function blitGrid(width, height, opts) {
+      const plot = paintGridLayer(width, height, opts);
+      ctx.drawImage(gridCanvas, 0, 0);
+      return plot;
     }
 
     function drawTriggerLevel(plot) {
-      const y = sampleToY(settings.triggerVolts / fullScaleVolts, plot);
+      const y = voltsToY(settings.triggerVolts, plot);
       ctx.save();
       ctx.beginPath();
       ctx.rect(plot.x, plot.y, plot.w, plot.h);
       ctx.clip();
-      ctx.strokeStyle = "#ffe14a";
+      ctx.strokeStyle = COLORS.trigger;
       ctx.lineWidth = 1;
       ctx.setLineDash([6, 5]);
       ctx.beginPath();
@@ -978,12 +1160,12 @@
       const x = plot.x + 14;
       const y = topY;
 
-      ctx.fillStyle = "rgba(0, 0, 0, 0.82)";
+      ctx.fillStyle = COLORS.badgeBg;
       ctx.fillRect(x, y, boxW, boxH);
-      ctx.fillStyle = "#ffe14a";
+      ctx.fillStyle = COLORS.trigger;
       ctx.fillRect(x, y, 6, boxH);
 
-      ctx.fillStyle = "#ffe14a";
+      ctx.fillStyle = COLORS.trigger;
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillText(text, x + padX + 6, y + boxH / 2);
@@ -999,6 +1181,10 @@
       }
     }
 
+    function drawViewStatus(plot, labels) {
+      if (!generatorMode) labels.push(micStatusMessage);
+      drawStatusStack(plot, labels);
+    }
 
     function drawScopeStatus(plot, { waitingForTrigger = false } = {}) {
       const labels = [];
@@ -1007,15 +1193,13 @@
       } else if (waitingForTrigger || singleShotArmed) {
         labels.push(singleShotArmed ? "ARMED" : "UNTRIGGERED");
       }
-      labels.push((!generatorMode ? micStatusMessage : null));
-      drawStatusStack(plot, labels);
+      drawViewStatus(plot, labels);
     }
 
     function drawSpectrumStatus(plot) {
       const labels = [];
       if (paused) labels.push("PAUSED");
-      labels.push((!generatorMode ? micStatusMessage : null));
-      drawStatusStack(plot, labels);
+      drawViewStatus(plot, labels);
     }
 
     function drawWaveform(samples, plot) {
@@ -1027,12 +1211,11 @@
       ctx.rect(plot.x, plot.y, plot.w, plot.h);
       ctx.clip();
 
-      ctx.strokeStyle = "#70f5a4";
+      ctx.strokeStyle = COLORS.trace;
       ctx.lineWidth = 2;
       ctx.beginPath();
 
       if (n <= plot.w) {
-        // Draw every sample across the plot width.
         for (let i = 0; i < n; i++) {
           const x = plot.x + (i / (n - 1)) * (plot.w - 1);
           const y = sampleToY(samples[i] || 0, plot);
@@ -1040,7 +1223,6 @@
           else ctx.lineTo(x, y);
         }
       } else {
-        // More samples than pixels: min/max envelope per column so peaks aren't lost.
         for (let i = 0; i < plot.w; i++) {
           const start = Math.floor((i / plot.w) * n);
           const end = Math.max(start + 1, Math.floor(((i + 1) / plot.w) * n));
@@ -1052,10 +1234,8 @@
             if (value > max) max = value;
           }
           const x = plot.x + i;
-          const yMin = sampleToY(min, plot);
-          const yMax = sampleToY(max, plot);
-          ctx.moveTo(x, yMin);
-          ctx.lineTo(x, yMax);
+          ctx.moveTo(x, sampleToY(min, plot));
+          ctx.lineTo(x, sampleToY(max, plot));
         }
       }
 
@@ -1064,7 +1244,7 @@
     }
 
     function drawSpectrum(magnitudesDb, plot) {
-      const binHz = sampleRate / settings.fftSize;
+      const binHz = actualFreqBinHz();
       const maxHz = Math.min(settings.freqSpan, sampleRate / 2);
       const topDb = settings.refLevelDb;
       const bottomDb = topDb - settings.dbPerDiv * V_DIVS;
@@ -1078,15 +1258,15 @@
       ctx.rect(plot.x, plot.y, plot.w, plot.h);
       ctx.clip();
 
-      ctx.strokeStyle = "#70f5a4";
-      ctx.fillStyle = "rgba(112, 245, 164, 0.18)";
+      ctx.strokeStyle = COLORS.trace;
+      ctx.fillStyle = COLORS.traceFill;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(plot.x, plot.y + plot.h);
 
       let peakDb = -Infinity;
       let peakBin = 0;
-      const peakYs = new Array(Math.ceil(plot.w));
+      peakYs = ensureFloat32(peakYs, Math.ceil(plot.w));
 
       for (let i = 0; i < plot.w; i++) {
         const freq = (i / Math.max(plot.w - 1, 1)) * maxHz;
@@ -1118,8 +1298,8 @@
       const peakY =
         peakYs[Math.round(peakX - plot.x)] ?? plot.y + plot.h / 2;
 
-      ctx.strokeStyle = "#ffffff";
-      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = COLORS.text;
+      ctx.fillStyle = COLORS.text;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(peakX, peakY);
@@ -1161,19 +1341,16 @@
     function findTriggerIndex(samples) {
       if (settings.triggerMode === "none") return 0;
 
+      const rising = settings.triggerMode === "rising";
       const threshold = settings.triggerVolts / fullScaleVolts;
       for (let i = 1; i < samples.length; i++) {
         const previous = samples[i - 1];
         const current = samples[i];
-        const rising =
-          settings.triggerMode === "rising" &&
-          previous < threshold &&
-          current >= threshold;
-        const falling =
-          settings.triggerMode === "falling" &&
-          previous > threshold &&
-          current <= threshold;
-        if (rising || falling) return i;
+        if (rising) {
+          if (previous < threshold && current >= threshold) return i;
+        } else if (previous > threshold && current <= threshold) {
+          return i;
+        }
       }
       return -1;
     }
@@ -1182,37 +1359,44 @@
       // Oversample relative to the display so the trace stays smooth on fast timebases.
       const windowCount = Math.max(windowSampleCount, canvas.width * 4);
       const samplePeriod = (settings.timePerDiv * H_DIVS) / windowCount;
-      const search = new Float32Array(windowCount * 2);
+      const triggered = settings.triggerMode !== "none";
+      const searchLen = triggered ? windowCount * 2 : windowCount;
+      scratchSearch = ensureFloat32(scratchSearch, searchLen);
 
-      for (let i = 0; i < search.length; i++) {
+      for (let i = 0; i < searchLen; i++) {
         const t = i * samplePeriod + phase;
-        search[i] = sampleWaveform(t * GENERATOR_FREQUENCY * 2 * Math.PI);
+        scratchSearch[i] = sampleWaveform(
+          t * GENERATOR_FREQUENCY * 2 * Math.PI
+        );
       }
 
       phase += (frameTime - lastFrameTime) / 1000;
 
       let start = 0;
-      if (settings.triggerMode !== "none") {
-        const triggerAt = findTriggerIndex(search);
+      if (triggered) {
+        const triggerAt = findTriggerIndex(scratchSearch);
         if (triggerAt < 0) return null;
         start = Math.min(triggerAt, windowCount);
       }
 
-      return new Float32Array(search.subarray(start, start + windowCount));
+      scratchWindow = ensureFloat32(scratchWindow, windowCount);
+      scratchWindow.set(scratchSearch.subarray(start, start + windowCount));
+      return scratchWindow;
     }
 
     function captureMicrophoneWindow() {
       const windowCount = windowSampleCount;
-      const searchCount = Math.min(
-        ringFilled,
-        Math.max(windowCount * 2, windowCount + CAPTURE_SIZE)
-      );
-      const recent = copyRecentFromRing(searchCount);
+      const searchCount = Math.min(ringFilled, windowCount * 2);
+      const recent = copyRecentFromRing(searchCount, scratchSearch);
+      scratchSearch = recent;
 
       if (recent.length < 2) {
-        return settings.triggerMode === "none"
-          ? new Float32Array(windowCount)
-          : null;
+        if (settings.triggerMode === "none") {
+          scratchWindow = ensureFloat32(scratchWindow, windowCount);
+          scratchWindow.fill(0);
+          return scratchWindow;
+        }
+        return null;
       }
 
       let start;
@@ -1224,35 +1408,112 @@
         start = Math.min(triggerAt, Math.max(0, recent.length - windowCount));
       }
 
-      const window = new Float32Array(windowCount);
+      scratchWindow = ensureFloat32(scratchWindow, windowCount);
       for (let i = 0; i < windowCount; i++) {
         const index = start + i;
-        window[i] = index < recent.length ? recent[index] : 0;
+        scratchWindow[i] = index < recent.length ? recent[index] : 0;
       }
-      return window;
+      return scratchWindow;
     }
 
     function spectrumTimeSamples(frameTime) {
-      const fftSize = settings.fftSize;
+      const fftSize = spectrumFftSize();
+      const windowSamples = spectrumWindowSamples();
+      scratchSpectrumTime = ensureFloat32(scratchSpectrumTime, fftSize);
+      scratchSpectrumTime.fill(0);
 
       if (!generatorMode && stream && ringFilled > 0) {
-        const fromRing = copyRecentFromRing(fftSize);
-        if (fromRing.length === fftSize) return fromRing;
-        const padded = new Float32Array(fftSize);
-        padded.set(fromRing, fftSize - fromRing.length);
-        return padded;
+        const n = Math.min(windowSamples, ringFilled);
+        const fromRing = copyRecentFromRing(n, null);
+        scratchSpectrumTime.set(fromRing, fftSize - fromRing.length);
+        return scratchSpectrumTime;
       }
 
-      const samples = new Float32Array(fftSize);
-      for (let i = 0; i < fftSize; i++) {
+      for (let i = 0; i < windowSamples; i++) {
         const t = phase + i / sampleRate;
-        samples[i] = sampleWaveform(t * GENERATOR_FREQUENCY * 2 * Math.PI);
+        scratchSpectrumTime[fftSize - windowSamples + i] = sampleWaveform(
+          t * GENERATOR_FREQUENCY * 2 * Math.PI
+        );
       }
       phase += (frameTime - lastFrameTime) / 1000;
-      return samples;
+      return scratchSpectrumTime;
     }
 
     // --- FFT / measurements --------------------------------------------------
+    function windowSample(type, i, n) {
+      if (n <= 1) return 1;
+      const phase = (2 * Math.PI * i) / (n - 1);
+      switch (type) {
+        case "rectangular":
+          return 1;
+        case "hamming":
+          return 0.54 - 0.46 * Math.cos(phase);
+        case "blackman":
+          return (
+            0.42 - 0.5 * Math.cos(phase) + 0.08 * Math.cos(2 * phase)
+          );
+        case "blackman-harris":
+          return (
+            0.35875 -
+            0.48829 * Math.cos(phase) +
+            0.14128 * Math.cos(2 * phase) -
+            0.01168 * Math.cos(3 * phase)
+          );
+        case "flattop":
+          return (
+            0.21557895 -
+            0.41663158 * Math.cos(phase) +
+            0.277263158 * Math.cos(2 * phase) -
+            0.083578947 * Math.cos(3 * phase) +
+            0.006947368 * Math.cos(4 * phase)
+          );
+        case "hann":
+        default:
+          return 0.5 * (1 - Math.cos(phase));
+      }
+    }
+
+    function ensureWindow(windowSamples) {
+      const key = settings.windowType + ":" + windowSamples;
+      if (fftWindowCacheKey === key) return fftWindowCoef;
+
+      fftWindowCoef = new Float32Array(windowSamples);
+      let sum = 0;
+      for (let i = 0; i < windowSamples; i++) {
+        const w = windowSample(settings.windowType, i, windowSamples);
+        fftWindowCoef[i] = w;
+        sum += w;
+      }
+      fftWindowNorm = sum > 0 ? sum : windowSamples;
+      fftWindowCacheKey = key;
+      return fftWindowCoef;
+    }
+
+    function ensureTwiddles(n) {
+      if (fftTwiddles && fftTwiddles.n === n) return fftTwiddles.stages;
+      const stages = [];
+      for (let len = 2; len <= n; len <<= 1) {
+        const half = len >> 1;
+        const re = new Float32Array(half);
+        const im = new Float32Array(half);
+        const ang = (-2 * Math.PI) / len;
+        const wlenRe = Math.cos(ang);
+        const wlenIm = Math.sin(ang);
+        let wRe = 1;
+        let wIm = 0;
+        for (let k = 0; k < half; k++) {
+          re[k] = wRe;
+          im[k] = wIm;
+          const nextWRe = wRe * wlenRe - wIm * wlenIm;
+          wIm = wRe * wlenIm + wIm * wlenRe;
+          wRe = nextWRe;
+        }
+        stages.push({ len, re, im });
+      }
+      fftTwiddles = { n, stages };
+      return stages;
+    }
+
     function fft(real, imag) {
       const n = real.length;
       let j = 0;
@@ -1261,32 +1522,31 @@
         for (; j & bit; bit >>= 1) j ^= bit;
         j ^= bit;
         if (i < j) {
-          [real[i], real[j]] = [real[j], real[i]];
-          [imag[i], imag[j]] = [imag[j], imag[i]];
+          let tmp = real[i];
+          real[i] = real[j];
+          real[j] = tmp;
+          tmp = imag[i];
+          imag[i] = imag[j];
+          imag[j] = tmp;
         }
       }
 
-      for (let len = 2; len <= n; len <<= 1) {
-        const ang = (-2 * Math.PI) / len;
-        const wlenRe = Math.cos(ang);
-        const wlenIm = Math.sin(ang);
+      const stages = ensureTwiddles(n);
+      for (let s = 0; s < stages.length; s++) {
+        const { len, re: twRe, im: twIm } = stages[s];
+        const half = len >> 1;
         for (let i = 0; i < n; i += len) {
-          let wRe = 1;
-          let wIm = 0;
-          for (let k = 0; k < len / 2; k++) {
+          for (let k = 0; k < half; k++) {
+            const wRe = twRe[k];
+            const wIm = twIm[k];
             const uRe = real[i + k];
             const uIm = imag[i + k];
-            const vRe =
-              real[i + k + len / 2] * wRe - imag[i + k + len / 2] * wIm;
-            const vIm =
-              real[i + k + len / 2] * wIm + imag[i + k + len / 2] * wRe;
+            const vRe = real[i + k + half] * wRe - imag[i + k + half] * wIm;
+            const vIm = real[i + k + half] * wIm + imag[i + k + half] * wRe;
             real[i + k] = uRe + vRe;
             imag[i + k] = uIm + vIm;
-            real[i + k + len / 2] = uRe - vRe;
-            imag[i + k + len / 2] = uIm - vIm;
-            const nextWRe = wRe * wlenRe - wIm * wlenIm;
-            wIm = wRe * wlenIm + wIm * wlenRe;
-            wRe = nextWRe;
+            real[i + k + half] = uRe - vRe;
+            imag[i + k + half] = uIm - vIm;
           }
         }
       }
@@ -1294,34 +1554,38 @@
 
     function computeSpectrumPower(timeSamples) {
       const fftSize = timeSamples.length;
-      const real = new Float32Array(fftSize);
-      const imag = new Float32Array(fftSize);
+      const windowSamples = spectrumWindowSamples();
+      const windowStart = fftSize - windowSamples;
+      fftReal = ensureFloat32(fftReal, fftSize);
+      fftImag = ensureFloat32(fftImag, fftSize);
+      const win = ensureWindow(windowSamples);
 
-      for (let i = 0; i < fftSize; i++) {
-        const hann = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (fftSize - 1)));
-        real[i] = (timeSamples[i] || 0) * hann;
+      fftReal.fill(0);
+      fftImag.fill(0);
+      for (let i = 0; i < windowSamples; i++) {
+        fftReal[windowStart + i] =
+          (timeSamples[windowStart + i] || 0) * win[i];
       }
 
-      fft(real, imag);
+      fft(fftReal, fftImag);
 
       const bins = fftSize / 2;
-      const power = new Float32Array(bins);
-      const norm = fftSize / 2;
+      fftPower = ensureFloat32(fftPower, bins);
+      const norm = fftWindowNorm;
       for (let k = 0; k < bins; k++) {
-        const mag = Math.hypot(real[k], imag[k]) / norm;
-        power[k] = mag * mag;
+        const mag = Math.hypot(fftReal[k], fftImag[k]) / norm;
+        fftPower[k] = mag * mag;
       }
-      return power;
+      return fftPower;
     }
 
-    function powerToDb(power) {
-      const magnitudesDb = new Float32Array(power.length);
+    function powerToDb(power, into) {
+      const magnitudesDb = ensureFloat32(into, power.length);
       for (let k = 0; k < power.length; k++) {
         magnitudesDb[k] = 10 * Math.log10(power[k] + 1e-24);
       }
       return magnitudesDb;
     }
-
 
     function computeAveragedSpectrum(timeSamples) {
       const power = computeSpectrumPower(timeSamples);
@@ -1330,7 +1594,8 @@
       if (nAvg <= 1) {
         spectrumAvgPower = null;
         spectrumAvgCount = 0;
-        return powerToDb(power);
+        scratchMagnitudesDb = powerToDb(power, scratchMagnitudesDb);
+        return scratchMagnitudesDb;
       }
 
       if (!spectrumAvgPower || spectrumAvgPower.length !== power.length) {
@@ -1338,7 +1603,6 @@
         spectrumAvgCount = 0;
       }
 
-      // Exponential average with effective length nAvg (power domain).
       const alpha = 1 / nAvg;
       if (spectrumAvgCount === 0) {
         spectrumAvgPower.set(power);
@@ -1349,60 +1613,67 @@
         }
       }
       spectrumAvgCount = Math.min(spectrumAvgCount + 1, nAvg);
-      return powerToDb(spectrumAvgPower);
+      scratchMagnitudesDb = powerToDb(spectrumAvgPower, scratchMagnitudesDb);
+      return scratchMagnitudesDb;
     }
 
     function updateScopeMeasurements(samples) {
       let min = Infinity;
       let max = -Infinity;
       let sumSquares = 0;
-      for (const value of samples) {
-        min = Math.min(min, value);
-        max = Math.max(max, value);
+      for (let i = 0; i < samples.length; i++) {
+        const value = samples[i];
+        if (value < min) min = value;
+        if (value > max) max = value;
         sumSquares += value * value;
       }
 
       const threshold = settings.triggerVolts / fullScaleVolts;
-      const crossings = [];
+      let firstCrossing = -1;
+      let lastCrossing = -1;
+      let crossingCount = 0;
       for (let i = 1; i < samples.length; i++) {
         if (samples[i - 1] < threshold && samples[i] >= threshold) {
-          crossings.push(i);
+          if (crossingCount === 0) firstCrossing = i;
+          lastCrossing = i;
+          crossingCount += 1;
         }
       }
 
       const samplePeriod = (settings.timePerDiv * H_DIVS) / samples.length;
       let measuredHz = 0;
-      if (crossings.length > 1) {
-        const span = crossings.at(-1) - crossings[0];
-        measuredHz = (crossings.length - 1) / (span * samplePeriod);
+      if (crossingCount > 1) {
+        measuredHz =
+          (crossingCount - 1) /
+          ((lastCrossing - firstCrossing) * samplePeriod);
       }
 
       const scale = fullScaleVolts;
-      $("measureFrequency").textContent = measuredHz ? formatHz(measuredHz) : "—";
-      $("measureVpp").textContent = ((max - min) * scale).toFixed(2) + " V";
-      $("measureRms").textContent =
-        Math.sqrt((sumSquares / samples.length) * scale * scale).toFixed(2) + " V";
-      $("measureRate").textContent = audioCtx
+      el.measureFrequency.textContent = measuredHz ? formatHz(measuredHz) : "—";
+      el.measureVpp.textContent = ((max - min) * scale).toFixed(2) + " V";
+      el.measureRms.textContent =
+        Math.sqrt((sumSquares / samples.length) * scale * scale).toFixed(2) +
+        " V";
+      el.measureRate.textContent = audioCtx
         ? Math.round(sampleRate / 1000) + " kHz"
         : "simulated";
     }
 
     function updateSpectrumMeasurements(peak) {
-      $("measurePeakFreq").textContent = Number.isFinite(peak.peakHz)
+      el.measurePeakFreq.textContent = Number.isFinite(peak.peakHz)
         ? formatHz(peak.peakHz)
         : "—";
-      $("measurePeakDb").textContent = Number.isFinite(peak.peakDb)
+      el.measurePeakDb.textContent = Number.isFinite(peak.peakDb)
         ? peak.peakDb.toFixed(1) + " dB"
         : "—";
-      $("measureFftSize").textContent = String(settings.fftSize);
-      $("measureSpecRate").textContent =
+      el.measureFreqBin.textContent = formatHz(actualFreqBinHz());
+      el.measureSpecRate.textContent =
         Math.round(sampleRate / 1000) + " kHz";
     }
 
     // --- Frame loop ----------------------------------------------------------
     function drawScopeFrame(frameTime, width, height) {
-      const plot = drawGrid(width, height, { crosshair: true, mode: "scope" });
-      drawTriggerLevel(plot);
+      const plot = blitGrid(width, height, { crosshair: true, mode: "scope" });
 
       let samples;
       if (!paused) {
@@ -1414,23 +1685,25 @@
 
         if (!samples) {
           clearScopeReadouts();
+          drawTriggerLevel(plot);
           drawScopeStatus(plot, { waitingForTrigger: true });
           return;
         }
 
         frozenSamples = samples;
 
-        // Single-shot: hold the first successful trigger and stop acquiring.
         if (singleShotArmed) {
+          frozenSamples = samples.slice();
           singleShotArmed = false;
           paused = true;
-          $("pause").textContent = "Resume";
-          $("pause").classList.add("active");
+          el.pause.textContent = "Resume";
+          el.pause.classList.add("active");
           updateSingleButton();
         }
       } else {
         samples = frozenSamples;
         if (!samples) {
+          drawTriggerLevel(plot);
           drawScopeStatus(plot, {
             waitingForTrigger:
               settings.triggerMode !== "none" || singleShotArmed,
@@ -1446,7 +1719,7 @@
     }
 
     function drawSpectrumFrame(frameTime, width, height) {
-      const plot = drawGrid(width, height, { mode: "spectrum" });
+      const plot = blitGrid(width, height, { mode: "spectrum" });
 
       let magnitudesDb;
       if (!paused) {
@@ -1467,7 +1740,6 @@
 
     function drawFrame(frameTime) {
       requestAnimationFrame(drawFrame);
-      readSettings();
 
       const width = canvas.width;
       const height = canvas.height;
@@ -1481,22 +1753,20 @@
 
     // --- Actions / wiring ----------------------------------------------------
     function updateSingleButton() {
-      const btn = $("single");
-      btn.classList.toggle("active", singleShotArmed);
-      btn.textContent = singleShotArmed ? "Armed" : "Single";
+      el.single.classList.toggle("active", singleShotArmed);
+      el.single.textContent = singleShotArmed ? "Armed" : "Single";
     }
 
     function armSingleShot() {
       readSettings();
-      // Single-shot needs an edge; default to rising if currently free-running.
       if (settings.triggerMode === "none") {
-        $("triggerMode").value = "rising";
+        el.triggerMode.value = "rising";
         settings.triggerMode = "rising";
       }
 
       paused = false;
-      $("pause").textContent = "Pause";
-      $("pause").classList.remove("active");
+      el.pause.textContent = "Pause";
+      el.pause.classList.remove("active");
       frozenSamples = null;
       singleShotArmed = true;
       updateSingleButton();
@@ -1504,32 +1774,34 @@
 
     function togglePause() {
       paused = !paused;
-      $("pause").textContent = paused ? "Resume" : "Pause";
-      $("pause").classList.toggle("active", paused);
-      if (!paused) {
-        // Resuming cancels an armed single-shot wait.
+      el.pause.textContent = paused ? "Resume" : "Pause";
+      el.pause.classList.toggle("active", paused);
+      if (paused) {
+        if (frozenSamples) frozenSamples = frozenSamples.slice();
+        if (frozenSpectrum) frozenSpectrum = frozenSpectrum.slice();
+      } else {
         singleShotArmed = false;
         updateSingleButton();
       }
     }
 
-    const timeStepper = createStepper({
+    createStepper({
       valueId: "timeValue",
       selectId: "time",
       downId: "timeDown",
       upId: "timeUp",
     });
-    const voltsStepper = createStepper({
+    createStepper({
       valueId: "voltsValue",
       selectId: "volts",
       downId: "voltsDown",
       upId: "voltsUp",
     });
     createStepper({
-      valueId: "fftSizeValue",
-      selectId: "fftSize",
-      downId: "fftSizeDown",
-      upId: "fftSizeUp",
+      valueId: "fftWindowValue",
+      selectId: "fftWindow",
+      downId: "fftWindowDown",
+      upId: "fftWindowUp",
     });
     createStepper({
       valueId: "spanValue",
@@ -1556,36 +1828,37 @@
       upId: "averagesUp",
     });
 
+    for (const select of [
+      el.time,
+      el.volts,
+      el.triggerMode,
+      el.span,
+      el.dbDiv,
+      el.refLevel,
+      el.fftWindow,
+      el.windowType,
+      el.averages,
+    ]) {
+      select.addEventListener("change", readSettings);
+    }
+
     $("triggerDown").onclick = () => bumpTriggerLevel(-1);
     $("triggerUp").onclick = () => bumpTriggerLevel(1);
-    $("single").onclick = armSingleShot;
-    $("tab-scope").onclick = () => setViewMode("scope");
-    $("tab-spectrum").onclick = () => setViewMode("spectrum");
-    $("input").onchange = setupAudio;
-    $("pause").onclick = togglePause;
+    el.single.onclick = armSingleShot;
+    el.tabScope.onclick = () => setViewMode("scope");
+    el.tabSpectrum.onclick = () => setViewMode("spectrum");
+    el.input.onchange = setupAudio;
+    el.pause.onclick = togglePause;
 
     document.addEventListener("keydown", (event) => {
       if (event.code === "Space" && event.target.tagName !== "INPUT") {
         event.preventDefault();
-        $("pause").click();
+        el.pause.click();
       }
     });
 
-    canvas.addEventListener("click", (event) => {
-      if (viewMode !== "scope") return;
-      const rect = canvas.getBoundingClientRect();
-      const plot = plotArea;
-      const canvasY =
-        ((event.clientY - rect.top) / rect.height) * canvas.height;
-      const relativeY = (canvasY - plot.y) / plot.h;
-      if (relativeY < 0 || relativeY > 1) return;
-      settings.triggerVolts =
-        Math.round((0.5 - relativeY) * fullScaleVolts * 10) / 10;
-      clampTriggerLevel();
-    });
-
     setViewMode("scope");
-    generatorMode = $("input").value !== "microphone";
+    generatorMode = el.input.value !== "microphone";
     syncGeneratorSettings();
     readSettings();
     drawFrame(0);
