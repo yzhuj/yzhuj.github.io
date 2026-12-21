@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="keywords" content="Yi Zhu, Yi J Zhu, Berkeley, Harvard">
+  <meta name="description" content="Personal website for Yi Zhu.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel='stylesheet' type='text/css' href='../style/style.css'>
+  <style>
+    :root {
+      --calc-label-width: 250px;
+    }
+  </style>
+  <script src="../script/script.js"></script>
+  <!-- favicon -->
+  <link rel="apple-touch-icon" sizes="180x180" href="../favicon/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="../favicon/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="../favicon/favicon-16x16.png">
+  <link rel="manifest" href="../favicon/site.webmanifest">
+  <link rel="mask-icon" href="../favicon/safari-pinned-tab.svg" color="#5bbad5">
+  <link rel="shortcut icon" href="../favicon/favicon.ico">
+  <meta name="msapplication-TileColor" content="#da532c">
+  <meta name="msapplication-config" content="../favicon/browserconfig.xml">
+  <meta name="theme-color" content="#ffffff">
+  <!-- title -->
+  <script>
+    var title = window.location.pathname.split("/").pop().split(".")[0];
+    if (title=="index" || title=="") {title = "about";}
+    document.title = title.toLowerCase() + " | Yi Zhu";
+  </script>
+
+  <!-- Global site tag (gtag.js) - Google Analytics -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-VG7EVEDVWY"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-VG7EVEDVWY');
+  </script>
+
+  <!-- CAD engine (OpenCascade via replicad) and 3D viewer, hosted locally in static/vendor/3d -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "../vendor/3d/three/three.module.js",
+      "three/addons/controls/OrbitControls.js": "../vendor/3d/three/OrbitControls.js",
+      "replicad": "../vendor/3d/replicad/replicad.js",
+      "replicad-opencascadejs": "../vendor/3d/opencascade/replicad_single.js"
+    }
+  }
+  </script>
+</head>
+
+<body>
+<!-- Navigation -->
+<div class="nav">
+  <div class="center">
+  <ul>
+    <li id='top-name'></li>
+    <div class="right">
+      <!-- HERE TO ADD PAGES -->
+      <li><a href="../../index.html" id="about">About</a></li>
+      <li><a href="../../cv.html" id="cv">CV</a></li>
+      <li><a href="../../contact.html" id="contact">Contact</a></li>
+      <li><a href="../../misc.html" id="misc">misc</a></li>
+    </div>
+  </ul>
+  <script>
+    if (document.getElementById(title)) {document.getElementById(title).id = 'active';}
+    if (title!="about") {
+      document.getElementById("top-name").innerHTML = "<span style='font-weight: bold;'>Yi J.</span> Zhu";
+    }
+  </script>
+  </div>
+</div>
+<div class="horizontal-line"></div>
+
+<div class="main-content">
+<div class="page">
+<!-- ---------------------------------------------------------------------------------------------------- -->
+<!-- START OF MAIN CONTENT -->
+<!-- ---------------------------------------------------------------------------------------------------- -->
+<h1>Lista Drawer Bin Generator</h1>
+
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Units:</label>
+  <input type="radio" id="unit-in" name="unit" value="in" checked>
+  <label for="unit-in" style="margin-right: 12px;">in</label>
+  <input type="radio" id="unit-mm" name="unit" value="mm">
+  <label for="unit-mm">mm</label>
+</div>
+<hr class="divider-line">
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Box length [<span class="u">in</span>]:</label>
+  <input type="number" id="p-length" step="any" style="width: 150px;" value="3">
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Box width [<span class="u">in</span>]:</label>
+  <input type="number" id="p-width" step="any" style="width: 150px;" value="3">
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Box height [<span class="u">in</span>]:</label>
+  <input type="number" id="p-height" step="any" style="width: 150px;" value="2">
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Label tag height [<span class="u">in</span>]:</label>
+  <input type="number" id="p-tag" step="any" style="width: 150px;" value="1">
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Label tag length [<span class="u">in</span>]:</label>
+  <input type="number" id="p-taglen" step="any" style="width: 150px;" value="">
+  <button type="button" id="taglen-max" style="margin-left: 8px;">Max</button>
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Label tag thickness [mm]:</label>
+  <input type="number" id="p-tagt" step="0.1" min="0.8" max="3" style="width: 150px;" value="1">
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Wall thickness [mm]:</label>
+  <input type="number" id="p-wall" step="0.1" min="0.8" max="4" style="width: 150px;" value="1.6">
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Fit clearance per side [mm]:</label>
+  <input type="number" id="p-fit" step="0.05" min="0" max="1" style="width: 150px;" value="0.25">
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Pullout:</label>
+  <input type="radio" id="pull-ellipse" name="pullout" value="ellipse" checked>
+  <label for="pull-ellipse" style="margin-right: 12px;">Elliptic</label>
+  <input type="radio" id="pull-square" name="pullout" value="square">
+  <label for="pull-square">Square</label>
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Label tag:</label>
+  <input type="radio" id="tag-pull" name="tagtype" value="pull" checked>
+  <label for="tag-pull" style="margin-right: 12px;">Pull tab</label>
+  <input type="radio" id="tag-stack" name="tagtype" value="stack">
+  <label for="tag-stack">Stackable</label>
+</div>
+<hr class="divider-line">
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Storage space (L &times; W &times; H):</label>
+  <span id="r-store">&mdash;</span>
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Storage volume:</label>
+  <span id="r-volume">&mdash;</span>
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Printed outside (L &times; W &times; H):</label>
+  <span id="r-outside">&mdash;</span>
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Visible label area (W &times; H):</label>
+  <span id="r-label">&mdash;</span>
+</div>
+<hr class="divider-line">
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">View:</label>
+  <input type="radio" id="view-solid" name="view" value="solid" checked>
+  <label for="view-solid" style="margin-right: 12px;">Solid</label>
+  <input type="radio" id="view-wire" name="view" value="wire">
+  <label for="view-wire">Wireframe</label>
+</div>
+<div id="viewer" style="width: 100%; height: 420px; border: 1px solid #ccc; margin-bottom: 10px;"></div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Status:</label>
+  <span id="status">Loading CAD engine&hellip;</span>
+</div>
+<div style="margin-bottom: 25px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Download:</label>
+  <span class="magic" id="dl-bin-step" style="margin-right: 15px;">Bin (STEP)</span>
+  <span class="magic" id="dl-tag-step">Label tag (STEP)</span>
+</div>
+
+<script>
+  // The CAD engine is loaded as JavaScript modules and WebAssembly, which browsers refuse to load
+  // from a page opened directly from disk. Say so instead of hanging on "Loading".
+  if (window.location.protocol === "file:") {
+    document.getElementById("status").textContent =
+      "This page must be served over http(s). In the site folder run: python3 -m http.server, then open http://localhost:8000/static/html/lista_bin.html";
+  } else {
+    setTimeout(function () {
+      var s = document.getElementById("status");
+      if (s.textContent.indexOf("Loading") === 0) {
+        s.textContent = "The CAD engine did not load. Check that static/vendor/3d/ is on the server, then reload.";
+      }
+    }, 30000);
+  }
+</script>
+<script type="module">
+  import opencascade from "replicad-opencascadejs";
+  import * as R from "replicad";
+  import * as THREE from "three";
+  import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+  // ------------------------------------------------------------------ model (port of the CadQuery script)
+  const F = {
+    SLOT_CLR_T: 0.30, SLOT_CLR_W: 0.40, STICKER_T: 0.20, LEAD_IN: 0.50,
+    FLOOR: 1.2, FOOT_CHAMFER: 0.4, STOW_GAP: 0.6, SIDE_RAIL: 4.0, NOTCH: 2.5,
+    GRIP_H: 7.0, GRIP_R: 5.0, FLARE_R: 3.0, RAIL_R: 1.6, SCOOP_RUN: 20.0, SCOOP_RISE: 12.0,
+  };
+
+  function derive(p) {
+    const W = p.width - 2 * p.fit, L = p.length - 2 * p.fit, H = p.height;
+    const WALL = p.wall, T = p.tagT;                 // rails use the wall thickness
+    const SLOT_T = T + F.STICKER_T + 2 * F.SLOT_CLR_T;
+    const SLOT_D = p.tagHeight + F.STOW_GAP;
+    const tagMax = (W - 2 * WALL) - 2 * F.SLOT_CLR_W;
+    const TAG_W = p.tagLen;
+    const store = { length: L - 2 * WALL - (SLOT_T + WALL), width: W - 2 * WALL, height: H - F.FLOOR };
+    const scoopRun = Math.min(F.SCOOP_RUN, 0.4 * store.length);
+    const scoopRise = Math.min(F.SCOOP_RISE, 0.4 * store.height, scoopRun);
+    const scoopArea = p.pullout === "ellipse" ? scoopRun * scoopRise * (1 - Math.PI / 4) : 0;
+    const volume = (store.length * store.width * store.height - scoopArea * store.width) / 1000;
+    const errors = [];
+    if (!(p.fit >= 0 && p.fit <= 1)) errors.push("Fit clearance must be between 0 and 1 mm.");
+    if (!(WALL >= 0.8 && WALL <= 4)) errors.push("Wall thickness must be between 0.8 and 4 mm.");
+    if (!(T >= 0.8 && T <= 3)) errors.push("Label tag thickness must be between 0.8 and 3 mm.");
+    if (!(p.width >= 25)) errors.push("Width must be at least 25 mm (1 in).");
+    else if (!(tagMax >= 18)) errors.push("Box is too narrow for these walls; make it wider or the walls thinner.");
+    else if (!(TAG_W >= 18)) errors.push("Label tag length must be at least 18 mm (0.71 in).");
+    else if (!(TAG_W <= tagMax + 1e-6)) errors.push("Label tag is longer than the inside width (use Max).");
+    if (!(p.length >= 30)) errors.push("Length must be at least 30 mm (1.2 in).");
+    if (!(p.tagHeight >= 10)) errors.push("Label tag height must be at least 10 mm (0.4 in).");
+    if (!(SLOT_D <= H - F.FLOOR - 1.5)) errors.push("Label tag is too tall for this box height.");
+    if (!(W <= 400 && L <= 400 && H <= 300)) errors.push("Box is larger than this generator supports.");
+    if (!(store.length >= 10)) errors.push("Box is too short for the tag holder.");
+    return { W, L, H, WALL, T, SLOT_T, SLOT_D, TAG_W, tagMax, store, scoopRun, scoopRise, volume, errors,
+             label: { width: TAG_W - 2 * (F.SIDE_RAIL - F.SLOT_CLR_W), height: p.tagHeight - F.NOTCH } };
+  }
+
+  function buildBin(p, d) {
+    const { W, L, H, WALL, T, SLOT_T, SLOT_D, TAG_W } = d;
+    const box = (x0, y0, z0, x1, y1, z1) => R.makeBox([x0, y0, z0], [x1, y1, z1]);
+    const yzExtrude = (drawing, x0, len) => drawing.sketchOnPlane("YZ", [x0, 0, 0]).extrude(len);
+    const poly = (pts) => { let s = R.draw(pts[0]); for (const q of pts.slice(1)) s = s.lineTo(q); return s.close(); };
+
+    // bin shell
+    const rOut = Math.max(3.0, WALL + 1.0);
+    let b = R.drawRoundedRectangle(W, L, rOut).translate(W / 2, L / 2).sketchOnPlane("XY").extrude(H);
+    b = b.chamfer(F.FOOT_CHAMFER, (e) => e.inPlane("XY", 0));
+    b = b.cut(R.drawRoundedRectangle(W - 2 * WALL, L - 2 * WALL, rOut - WALL)
+      .translate(W / 2, L / 2).sketchOnPlane("XY", [0, 0, F.FLOOR]).extrude(H));
+
+    // tag holder: a solid block along the front wall, then the slot and the window between the rails are cut out
+    const zr = H - SLOT_D;                         // tag bottom when stowed (bottom of the notch)
+    const zw = zr + F.NOTCH;                       // top of the solid base (bottom of the window)
+    const ys = WALL + SLOT_T, yb = ys + WALL;      // inner face of slot, inner face of holder (rails = wall thickness)
+    const sx0 = W / 2 - TAG_W / 2 - F.SLOT_CLR_W, sx1 = W / 2 + TAG_W / 2 + F.SLOT_CLR_W;   // slot ends (tag centred)
+    b = b.fuse(box(WALL - 0.05, WALL - 0.05, F.FLOOR - 0.1, W - WALL + 0.05, yb, H));
+    b = b.cut(box(sx0, WALL, zr, sx1, ys, H + 1));                                   // slot incl. bottom notch
+    b = b.cut(box(sx0 + F.SIDE_RAIL, ys - 0.01, zw, sx1 - F.SIDE_RAIL, yb + 0.5, H + 1));   // window between rails
+    b = b.cut(yzExtrude(poly([[WALL - F.LEAD_IN, H + 0.01], [WALL, H - F.LEAD_IN],
+                              [ys, H - F.LEAD_IN], [ys + F.LEAD_IN, H + 0.01]]), sx0, sx1 - sx0));
+    if (p.pullout === "ellipse") {
+      const yw = L - WALL, a = d.scoopRun, c = d.scoopRise;
+      const blk = box(WALL - 0.05, yw - a, F.FLOOR - 0.05, W - WALL + 0.05, yw + 0.05, F.FLOOR + c);
+      b = b.fuse(blk.cut(yzExtrude(R.drawEllipse(a, c).translate(yw - a, F.FLOOR + c), WALL - 1, W - 2 * WALL + 2)));
+    }
+
+    // tag, modelled in its stowed position
+    const cx = W / 2, x0 = cx - TAG_W / 2, x1 = cx + TAG_W / 2, y0 = WALL + F.SLOT_CLR_T, z0 = zr;
+    const zt = z0 + p.tagHeight;
+    const edgeAt = (pts) => (e) => e.inDirection("Y").either(
+      pts.map(([px, pz]) => (f) => f.inBox([px - 0.1, y0 - 0.1, pz - 0.1], [px + 0.1, y0 + T + 0.1, pz + 0.1])));
+    let t = box(x0, y0, z0, x1, y0 + T, zt).fillet(1.0, edgeAt([[x0, z0], [x1, z0], [x0, zt], [x1, zt]]));
+    if (!p.stackable) {
+      const gt = H + F.GRIP_H, gw = Math.min(22, TAG_W - 10), gr = Math.min(F.GRIP_R, gw / 2 - 1);
+      t = t.fuse(box(cx - gw / 2, y0, zt - 0.01, cx + gw / 2, y0 + T, gt));
+      t = t.fillet(gr, edgeAt([[cx - gw / 2, gt], [cx + gw / 2, gt]]));
+      t = t.fillet(F.FLARE_R, edgeAt([[cx - gw / 2, zt], [cx + gw / 2, zt]]));
+      const rl = gw - 2 * gr, rz = gt - F.RAIL_R - 0.4, ry = y0 + T;
+      let rail = R.makeCylinder(F.RAIL_R, rl, [cx - rl / 2, ry, rz], [1, 0, 0]);
+      for (const ex of [cx - rl / 2, cx + rl / 2]) rail = rail.fuse(R.makeSphere(F.RAIL_R).translate([ex, ry, rz]));
+      t = t.fuse(rail.intersect(box(cx - 50, ry - 0.01, rz - 10, cx + 50, ry + 10, rz + 10)));
+    } else {                                                   // fingernail slot near the top edge
+      const sw = Math.min(14, TAG_W - 10), sh = 3, sz = zt - 2.5 - sh / 2;
+      let slot = box(cx - sw / 2 + sh / 2, y0 - 1, sz - sh / 2, cx + sw / 2 - sh / 2, y0 + T + 1, sz + sh / 2);
+      for (const ex of [cx - sw / 2 + sh / 2, cx + sw / 2 - sh / 2])
+        slot = slot.fuse(R.makeCylinder(sh / 2, T + 2, [ex, y0 - 1, sz], [0, 1, 0]));
+      t = t.cut(slot);
+    }
+    let tf = t.clone().rotate(90, [0, 0, 0], [1, 0, 0]);      // print orientation
+    const mn = tf.boundingBox.bounds[0];
+    tf = tf.translate([-mn[0], -mn[1], -mn[2]]);
+    return { bin: b, tag: t, tagFlat: tf };
+  }
+
+  // ------------------------------------------------------------------ viewer
+  const host = document.getElementById("viewer");
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setClearColor(0xffffff);
+  host.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+  camera.up.set(0, 0, 1);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 1.6));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+  scene.add(sun);
+  const parts = new THREE.Group();
+  scene.add(parts);
+  let fitKey = "";
+
+  function resize() {
+    const w = host.clientWidth, h = host.clientHeight;
+    renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(host);
+  resize();
+  renderer.setAnimationLoop(() => { controls.update(); sun.position.copy(camera.position); renderer.render(scene, camera); });
+
+  // wireframe: bin faces nearly invisible so its hidden edges show through; the tag stays solid
+  function applyView() {
+    const wire = document.querySelector('input[name="view"]:checked').value === "wire";
+    for (const o of parts.children) {
+      if (o.userData.role !== "bin") continue;
+      if (o.isMesh) {
+        o.material.transparent = wire; o.material.opacity = wire ? 0.08 : 1; o.material.depthWrite = !wire;
+        o.renderOrder = wire ? 2 : 0;
+      } else {
+        o.material.depthTest = !wire; o.material.color.set(wire ? 0x333333 : 0x555555);
+        o.renderOrder = wire ? 3 : 0;
+      }
+      o.material.needsUpdate = true;
+    }
+  }
+
+  function addShape(shape, color, role) {
+    const m = shape.mesh({ tolerance: 0.05, angularTolerance: 0.3 });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(m.vertices, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(m.normals, 3));
+    g.setIndex(m.triangles);
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.7, metalness: 0,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+    mesh.userData.role = role;
+    parts.add(mesh);
+    const e = shape.meshEdges({ tolerance: 0.05, angularTolerance: 0.3 });
+    const eg = new THREE.BufferGeometry();
+    eg.setAttribute("position", new THREE.Float32BufferAttribute(e.lines, 3));
+    const lines = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x555555 }));
+    lines.userData.role = role;
+    parts.add(lines);
+  }
+
+  function showModel(m, d) {
+    for (const c of [...parts.children]) { c.geometry.dispose(); c.material.dispose(); parts.remove(c); }
+    addShape(m.bin, 0xdddddd, "bin");
+    addShape(m.tag, 0x248f8f, "tag");
+    applyView();
+    const key = [d.W, d.L, d.H].join();      // re-frame only when the box size changes
+    if (key !== fitKey) {
+      const c = new THREE.Vector3(d.W / 2, d.L / 2, d.H / 2), r = Math.hypot(d.W, d.L, d.H);
+      controls.target.copy(c);
+      camera.position.set(c.x + 0.9 * r, c.y + 1.5 * r, c.z + 1.3 * r);   // from behind, looking in at the label
+      fitKey = key;
+    }
+  }
+
+  // ------------------------------------------------------------------ form
+  const $ = (id) => document.getElementById(id);
+  const radio = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
+  const unit = () => radio("unit");
+  const num = (id) => parseFloat($(id).value);                                // value as entered
+  const len = (id) => num(id) * (unit() === "in" ? 25.4 : 1);                 // length field, in mm
+  const dims = (...mm) => unit() === "in"                                     // "a × b × c" in the selected unit
+    ? mm.map((v) => (v / 25.4).toFixed(2)).join(" × ") + " in"
+    : mm.map((v) => v.toFixed(1)).join(" × ") + " mm";
+
+  function readParams() {
+    return {
+      length: len("p-length"), width: len("p-width"), height: len("p-height"),
+      tagHeight: len("p-tag"), tagLen: len("p-taglen"),
+      tagT: num("p-tagt"), wall: num("p-wall"), fit: num("p-fit"),
+      pullout: radio("pullout"), stackable: radio("tagtype") === "stack",
+    };
+  }
+
+  function showNumbers(d) {
+    const ok = !d.errors.length;
+    $("r-store").textContent = ok ? dims(d.store.length, d.store.width, d.store.height) : "—";
+    $("r-volume").textContent = !ok ? "—" : unit() === "in" ? `${(d.volume / 16.387).toFixed(1)} in³` : `${d.volume.toFixed(0)} mL`;
+    $("r-outside").textContent = ok ? dims(d.L, d.W, d.H) : "—";
+    $("r-label").textContent = ok ? dims(d.label.width, d.label.height) : "—";
+  }
+
+  let current = null, currentName = "", timer = null, ready = false;
+
+  // "Max" keeps the tag at full length while the width or walls change, until a length is typed
+  let tagAtMax = true;
+  function syncTagMax() {
+    if (!tagAtMax) return;
+    const mx = derive(readParams()).tagMax;
+    if (isFinite(mx)) $("p-taglen").value = unit() === "in" ? Math.floor(mx / 25.4 * 1000) / 1000 : Math.floor(mx * 10) / 10;
+  }
+
+  function rebuild() {
+    syncTagMax();
+    const p = readParams(), d = derive(p);
+    showNumbers(d);
+    if (!ready) return;
+    if (d.errors.length) { $("status").textContent = d.errors.join(" "); return; }
+    $("status").textContent = "Generating…";
+    setTimeout(() => {               // let the status repaint before the (blocking) CAD build
+      try {
+        const t0 = performance.now();
+        const m = buildBin(p, d);
+        if (current) for (const s of Object.values(current)) s.delete();
+        current = m;
+        currentName = `lista_bin_${Math.round(p.length)}x${Math.round(p.width)}x${Math.round(p.height)}mm`;
+        showModel(m, d);
+        $("status").textContent = `Ready (built in ${((performance.now() - t0) / 1000).toFixed(1)} s). Drag to rotate, scroll to zoom.`;
+      } catch (err) {
+        console.error(err);
+        $("status").textContent = "Could not build this combination of parameters. Try different values.";
+      }
+    }, 20);
+  }
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(rebuild, 400); };
+
+  for (const id of ["p-length", "p-width", "p-height", "p-tag", "p-taglen", "p-tagt", "p-wall", "p-fit"]) $(id).addEventListener("input", schedule);
+  $("p-taglen").addEventListener("input", () => { tagAtMax = false; });
+  $("taglen-max").addEventListener("click", () => { tagAtMax = true; rebuild(); });
+  for (const el of document.querySelectorAll('input[name="pullout"], input[name="tagtype"]')) el.addEventListener("change", rebuild);
+  for (const el of document.querySelectorAll('input[name="view"]')) el.addEventListener("change", applyView);
+  for (const el of document.querySelectorAll('input[name="unit"]')) el.addEventListener("change", () => {
+    const f = unit() === "in" ? 1 / 25.4 : 25.4;            // convert the entered values to the new unit
+    for (const id of ["p-length", "p-width", "p-height", "p-tag", "p-taglen"]) {
+      const v = parseFloat($(id).value);
+      if (!isNaN(v)) $(id).value = +(v * f).toFixed(unit() === "in" ? 3 : 1);
+    }
+    for (const s of document.querySelectorAll(".u")) s.textContent = unit();
+    rebuild();
+  });
+
+  function save(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  $("dl-bin-step").onclick = () => current && save(R.exportSTEP([{ shape: current.bin, name: "bin" }]), currentName + ".step");
+  $("dl-tag-step").onclick = () => current && save(R.exportSTEP([{ shape: current.tagFlat, name: "label_tag" }]), currentName + "_tag.step");
+
+  rebuild();                         // fills in the numbers while the CAD engine loads
+  try {
+    const OC = await opencascade({
+      locateFile: () => new URL("../vendor/3d/opencascade/replicad_single.wasm", document.baseURI).href,
+      print: () => {}, printErr: () => {},
+    });
+    R.setOC(OC);
+    ready = true;
+    rebuild();
+  } catch (err) {
+    console.error(err);
+    $("status").textContent = "The CAD engine could not be loaded in this browser.";
+  }
+</script>
+<!-- ---------------------------------------------------------------------------------------------------- -->
+<!-- END OF MAIN CONTENT -->
+<!-- ---------------------------------------------------------------------------------------------------- -->
+</div>
+</div>
+
+<footer>
+<div class="page">
+<div class="footer-name">
+  <p style="font-size: 80%; line-height: 1.5;">
+    Copyright &copy; <script>document.write(new Date().getFullYear());</script> Yi J Zhu. All rights reserved.
+  </p>
+</div>
+</div>
+</footer>
+
+</body>
+</html>
