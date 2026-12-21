@@ -17,13 +17,6 @@
   <meta name="msapplication-TileColor" content="#da532c">
   <meta name="msapplication-config" content="static/favicon/browserconfig.xml">
   <meta name="theme-color" content="#ffffff">
-  <!-- title -->
-  <script>
-    var title = window.location.pathname.split("/").pop().split(".")[0];
-    if (title=="index" || title=="") {title = "about";}
-    document.title = title.toLowerCase() + " | Yi Zhu";
-  </script>
-
   <!-- Global site tag (gtag.js) - Google Analytics -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-VG7EVEDVWY"></script>
   <script>
@@ -49,12 +42,6 @@
       <li><a href="misc.html" id="misc">misc</a></li>
     </div>
   </ul>
-  <script>
-    document.getElementById(title).id = 'active';
-    if (title!="about") {
-      document.getElementById("top-name").innerHTML = "<span style='font-weight: bold;'>Yi J.</span> Zhu";
-    }
-  </script>
   </div>
 </div>
 <div class="horizontal-line"></div>
@@ -110,7 +97,7 @@ May 2022
 <div class="page">
 <div class="footer-name">
   <p style="font-size: 80%; line-height: 1.5;">
-    Copyright &copy; <script>document.write(new Date().getFullYear());</script> Yi J Zhu. All rights reserved. 
+    Copyright &copy; <script>document.write(new Date().getFullYear());</script> Yi J Zhu. All rights reserved.
   </p>
 </div>
 </div>

@@ -1,3 +1,7 @@
+:root {
+	--calc-label-width: 250px;
+}
+
 body{
 	font: normal 120% roboto, sans-serif; 
 	color: black; 

@@ -6,12 +6,14 @@
   <meta name="description" content="Personal website for Yi Zhu.">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel='stylesheet' type='text/css' href='static/style/style.css'>
-  <style>
-    :root {
-      --calc-label-width: 250px;
-    }
-  </style>
   <script src="static/script/script.js"></script>
+  <script src="static/script/useful_calculations/calculator_utils.js"></script>
+  <script src="static/script/useful_calculations/laser_intensity.js"></script>
+  <script src="static/script/useful_calculations/power_voltage_conversion.js"></script>
+  <script src="static/script/useful_calculations/gaussian_beam_propagation.js"></script>
+  <script src="static/script/useful_calculations/objective_imaging.js"></script>
+  <script src="static/script/useful_calculations/fiber_coupling.js"></script>
+  <script src="static/script/useful_calculations/tweezer_trap_depth.js"></script>
   <!-- favicon -->
   <link rel="apple-touch-icon" sizes="180x180" href="static/favicon/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="static/favicon/favicon-32x32.png">
@@ -22,13 +24,6 @@
   <meta name="msapplication-TileColor" content="#da532c">
   <meta name="msapplication-config" content="static/favicon/browserconfig.xml">
   <meta name="theme-color" content="#ffffff">
-  <!-- title -->
-  <script>
-    var title = window.location.pathname.split("/").pop().split(".")[0];
-    if (title=="index" || title=="") {title = "about";}
-    document.title = title.toLowerCase() + " | Yi Zhu";
-  </script>
-
   <!-- Global site tag (gtag.js) - Google Analytics -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-VG7EVEDVWY"></script>
   <script>
@@ -54,12 +49,6 @@
       <li><a href="misc.html" id="misc">misc</a></li>
     </div>
   </ul>
-  <script>
-    document.getElementById(title).id = 'active';
-    if (title!="about") {
-      document.getElementById("top-name").innerHTML = "<span style='font-weight: bold;'>Yi J.</span> Zhu";
-    }
-  </script>
   </div>
 </div>
 <div class="horizontal-line"></div>
@@ -128,7 +117,7 @@
       This script converts between:
       <ul style="margin-top: 5px; margin-bottom: 10px;">
         <li><strong>W</strong>: 1 Watt = 30 dBm = 20 Vpp = 7.07 Vrms</li>
-        <li><strong>dBm</strong>: dB relative to 1 mW. ± 10 dBm = order of magnitude change in Watts; ± 3 dBm ~ factor of 2 change in Watts</li>
+        <li><strong>dBm</strong>: dB relative to 1 mW. ± 10 dB = order of magnitude change in Watts; ± 3 dB ~ factor of 2 change in Watts</li>
         <li><strong>Vpp</strong>: Volts peak-to-peak of a sine wave</li>
         <li><strong>Vrms</strong>: Root mean square voltage (effective DC voltage with the same power as the AC signal)</li>
       </ul>
@@ -234,7 +223,7 @@
       <input type="number" id="calc5-dpx" step="any" style="width: 150px;" oninput="calc5()">
     </div>
     <div style="margin-bottom: 10px;">
-      <label style="display: inline-block; width: var(--calc-label-width);">Pixels per spot (n<sub>px</sub>) [mm]:</label>
+      <label style="display: inline-block; width: var(--calc-label-width);">Pixels per spot (n<sub>px</sub>):</label>
       <input type="number" id="calc5-npx" step="any" style="width: 150px;" oninput="calc5()">
     </div>
     <hr class="divider-line">    
@@ -251,7 +240,7 @@
   <li class="magic" onclick="appdisapp('calc6-form', true)">Fiber Coupling</li>
   <div id="calc6-form" style="display:none; margin-left: 20px; margin-top: 10px; margin-bottom: 20px;">
     <div style="margin-bottom: 10px;">
-      This script computes the focal lengh of the lens required to mode-match a free-space Gaussian beam with an optical fiber. The focal length is given by f = &pi; D&sdot;MFD/4&lambda;. The optical fiber has fixed NA; therefore, a larger beam requires a longer focal length lens compared to a smaller beam. In the ray picture, the diameter of the collimated beam is D = 2f&sdot;NA where NA is the numerical aperture of the fiber.
+      This script computes the focal length of the lens required to mode-match a free-space Gaussian beam with an optical fiber. The focal length is given by f = &pi; D&sdot;MFD/4&lambda;. The optical fiber has fixed NA; therefore, a larger beam requires a longer focal length lens compared to a smaller beam. In the ray picture, the diameter of the collimated beam is D = 2f&sdot;NA where NA is the numerical aperture of the fiber.
     </div>
     <hr class="divider-line">
     <div style="margin-bottom: 10px;">
@@ -332,7 +321,7 @@
   <!-- <li class="magic" onclick="appdisapp('calc7-form', true)">Fabry-Pérot Cavity</li>
   <div id="calc7-form" style="display:none; margin-left: 20px; margin-top: 10px; margin-bottom: 20px;">
     <div style="margin-bottom: 10px;">
-      This script computes the focal lengh of the lens required to mode-match a free-space Gaussian beam with an optical fiber. The focal length is given by f = &pi; D&sdot;MFD/4&lambda;. The optical fiber has fixed NA; therefore, a larger beam requires a longer focal length lens compared to a smaller beam.
+      This script computes the focal length of the lens required to mode-match a free-space Gaussian beam with an optical fiber. The focal length is given by f = &pi; D&sdot;MFD/4&lambda;. The optical fiber has fixed NA; therefore, a larger beam requires a longer focal length lens compared to a smaller beam.
     </div>
     <hr class="divider-line">
     <div style="margin-bottom: 10px;">
@@ -404,7 +393,7 @@
 <div class="page">
 <div class="footer-name">
   <p style="font-size: 80%; line-height: 1.5;">
-    Copyright &copy; <script>document.write(new Date().getFullYear());</script> Yi J Zhu. All rights reserved. 
+    Copyright &copy; <script>document.write(new Date().getFullYear());</script> Yi J Zhu. All rights reserved.
   </p>
 </div>
 </div>

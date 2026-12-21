@@ -6,11 +6,6 @@
   <meta name="description" content="Personal website for Yi Zhu.">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel='stylesheet' type='text/css' href='../style/style.css'>
-  <style>
-    :root {
-      --calc-label-width: 250px;
-    }
-  </style>
   <script src="../script/script.js"></script>
   <!-- favicon -->
   <link rel="apple-touch-icon" sizes="180x180" href="../favicon/apple-touch-icon.png">
@@ -22,13 +17,6 @@
   <meta name="msapplication-TileColor" content="#da532c">
   <meta name="msapplication-config" content="../favicon/browserconfig.xml">
   <meta name="theme-color" content="#ffffff">
-  <!-- title -->
-  <script>
-    var title = window.location.pathname.split("/").pop().split(".")[0];
-    if (title=="index" || title=="") {title = "about";}
-    document.title = title.toLowerCase() + " | Yi Zhu";
-  </script>
-
   <!-- Global site tag (gtag.js) - Google Analytics -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-VG7EVEDVWY"></script>
   <script>
@@ -66,12 +54,6 @@
       <li><a href="../../misc.html" id="misc">misc</a></li>
     </div>
   </ul>
-  <script>
-    if (document.getElementById(title)) {document.getElementById(title).id = 'active';}
-    if (title!="about") {
-      document.getElementById("top-name").innerHTML = "<span style='font-weight: bold;'>Yi J.</span> Zhu";
-    }
-  </script>
   </div>
 </div>
 <div class="horizontal-line"></div>
