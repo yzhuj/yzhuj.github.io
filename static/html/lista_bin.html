@@ -328,7 +328,10 @@
       t = t.fillet(DIM.FLARE_R, edgeAt([[cx - gw / 2, zt], [cx + gw / 2, zt]]));
       const rl = gw - 2 * gr, rz = gt - DIM.RAIL_R - 0.4, ry = y0 + T;
       let rail = R.makeCylinder(DIM.RAIL_R, rl, [cx - rl / 2, ry, rz], [1, 0, 0]);
-      for (const ex of [cx - rl / 2, cx + rl / 2]) rail = rail.fuse(R.makeSphere(DIM.RAIL_R).translate([ex, ry, rz]));
+      // Round end caps. A sphere's poles mesh as zero-area triangles, so each sphere is tilted 45° to put
+      // both poles in the trimmed-away part (one inside the tag, one inside the rail): STL exports stay watertight.
+      for (const ex of [cx - rl / 2, cx + rl / 2]) rail = rail.fuse(R.makeSphere(DIM.RAIL_R)
+        .rotate(90, [0, 0, 0], [0, 1, 0]).rotate(ex > cx ? -45 : 45, [0, 0, 0], [0, 0, 1]).translate([ex, ry, rz]));
       t = t.fuse(rail.intersect(box(cx - 50, ry - 0.01, rz - 10, cx + 50, ry + 10, rz + 10)));   // back half only
     } else {                                       // ---- tag: stackable, flush, with a fingernail slot near the top
       const sw = Math.min(14, TAG_W - 10), sh = 3, sz = zt - 2.5 - sh / 2;
