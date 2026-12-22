@@ -95,16 +95,16 @@
   <button type="button" id="taglen-max" style="margin-left: 8px;">Max</button>
 </div>
 <div style="margin-bottom: 10px;">
-  <label style="display: inline-block; width: var(--calc-label-width);">Label tag thickness [mm]:</label>
-  <input type="number" id="p-tagt" step="0.1" min="0.8" max="3" style="width: 150px;" value="2">
+  <label style="display: inline-block; width: var(--calc-label-width);">Label tag thickness [<span class="u">in</span>]:</label>
+  <input type="number" id="p-tagt" step="any" style="width: 150px;" value="">
 </div>
 <div style="margin-bottom: 10px;">
-  <label style="display: inline-block; width: var(--calc-label-width);">Wall thickness [mm]:</label>
-  <input type="number" id="p-wall" step="0.1" min="0.8" max="4" style="width: 150px;" value="1.6">
+  <label style="display: inline-block; width: var(--calc-label-width);">Wall thickness [<span class="u">in</span>]:</label>
+  <input type="number" id="p-wall" step="any" style="width: 150px;" value="">
 </div>
 <div style="margin-bottom: 10px;">
-  <label style="display: inline-block; width: var(--calc-label-width);">Fit clearance per side [mm]:</label>
-  <input type="number" id="p-fit" step="0.05" min="0" max="1" style="width: 150px;" value="0.25">
+  <label style="display: inline-block; width: var(--calc-label-width);">Fit clearance per side [<span class="u">in</span>]:</label>
+  <input type="number" id="p-fit" step="any" style="width: 150px;" value="">
 </div>
 <div style="margin-bottom: 10px;">
   <label style="display: inline-block; width: var(--calc-label-width);">Pullout:</label>
@@ -146,22 +146,22 @@
 </div>
 <hr class="divider-line">
 <div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Status:</label>
+  <span id="status">Loading CAD engine&hellip;</span>
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Download:</label>
+  <span class="magic" id="dl-bin-step" style="margin-right: 15px;">Bin (STEP)</span>
+  <span class="magic" id="dl-tag-step">Label tag (STEP)</span>
+</div>
+<div style="margin-bottom: 10px;">
   <label style="display: inline-block; width: var(--calc-label-width);">View:</label>
   <input type="radio" id="view-solid" name="view" value="solid" checked>
   <label for="view-solid" style="margin-right: 12px;">Solid</label>
   <input type="radio" id="view-wire" name="view" value="wire">
   <label for="view-wire">Wireframe</label>
 </div>
-<div id="viewer" style="width: 100%; height: 420px; border: 1px solid #ccc; margin-bottom: 10px;"></div>
-<div style="margin-bottom: 10px;">
-  <label style="display: inline-block; width: var(--calc-label-width);">Status:</label>
-  <span id="status">Loading CAD engine&hellip;</span>
-</div>
-<div style="margin-bottom: 25px;">
-  <label style="display: inline-block; width: var(--calc-label-width);">Download:</label>
-  <span class="magic" id="dl-bin-step" style="margin-right: 15px;">Bin (STEP)</span>
-  <span class="magic" id="dl-tag-step">Label tag (STEP)</span>
-</div>
+<div id="viewer" style="width: 100%; height: 420px; border: 1px solid #ccc; margin-bottom: 25px;"></div>
 
 <script>
   // The CAD engine is loaded as JavaScript modules and WebAssembly, which browsers refuse to load
@@ -217,7 +217,7 @@
   SNAP.RAIL = DIM.SLOT_CLR_W + SNAP.BEAM_W + SNAP.GAP_TIP + 0.2;   // rail that hides the beam and its whole slit
 
   // Derived sizes, the numbers shown on the page, and any input errors (no CAD needed)
-  function derive(p) {
+  function derive(p, fmt = (mm) => `${+mm.toFixed(2)} mm`) {   // fmt writes a length for messages
     const W = p.width - 2 * p.fit, L = p.length - 2 * p.fit, H = p.height;
     const WALL = p.wall, T = p.tagT, TAG_W = p.tagLen;    // the rails use the wall thickness too
     const SLOT_T = T + 2 * DIM.SLOT_CLR_T;
@@ -233,23 +233,23 @@
 
     const errors = [];
     const check = (ok, msg) => { if (!ok) errors.push(msg); };   // ok is false for empty fields (NaN), too
-    check(p.fit >= 0 && p.fit <= 1, "Fit clearance must be between 0 and 1 mm.");
-    check(WALL >= 0.8 && WALL <= 4, "Wall thickness must be between 0.8 and 4 mm.");
-    check(T >= 0.8 && T <= 3, "Label tag thickness must be between 0.8 and 3 mm.");
-    if (!(p.width >= 25)) check(false, "Width must be at least 25 mm (1 in).");
+    check(p.fit >= 0 && p.fit <= 1, `Fit clearance must be between ${fmt(0)} and ${fmt(1)}.`);
+    check(WALL >= 0.8 && WALL <= 4, `Wall thickness must be between ${fmt(0.8)} and ${fmt(4)}.`);
+    check(T >= 0.8 && T <= 3, `Label tag thickness must be between ${fmt(0.8)} and ${fmt(3)}.`);
+    if (!(p.width >= 25)) check(false, `Width must be at least ${fmt(25)}.`);
     else if (!(tagMax >= 18)) check(false, "Box is too narrow for these walls; make it wider or the walls thinner.");
-    else if (!(TAG_W >= 18)) check(false, "Label tag length must be at least 18 mm (0.71 in).");
+    else if (!(TAG_W >= 18)) check(false, `Label tag length must be at least ${fmt(18)}.`);
     else check(TAG_W <= tagMax + 1e-6, p.latch
-      ? `Label tag is too long for the snap latch, which needs ${SNAP.END.toFixed(1)} mm of holder at each end (use Max).`
+      ? `Label tag is too long for the snap latch, which needs ${fmt(SNAP.END)} of holder at each end (use Max).`
       : "Label tag is longer than the inside width (use Max).");
-    check(p.length >= 30, "Length must be at least 30 mm (1.2 in).");
-    check(p.tagHeight >= 10, "Label tag height must be at least 10 mm (0.4 in).");
+    check(p.length >= 30, `Length must be at least ${fmt(30)}.`);
+    check(p.tagHeight >= 10, `Label tag height must be at least ${fmt(10)}.`);
     check(SLOT_D <= H - DIM.FLOOR - 1.5, "Label tag is too tall for this box height.");
     check(W <= 400 && L <= 400 && H <= 300, "Box is larger than this generator supports.");
     check(store.length >= 10, "Box is too short for the tag holder.");
     if (p.latch) {
-      check(p.tagHeight >= SNAP.MIN_TAG_H, "The snap latch needs a label tag at least 22 mm (0.87 in) tall.");
-      check(TAG_W >= SNAP.MIN_TAG_W, "The snap latch needs a label tag at least 30 mm (1.18 in) long.");
+      check(p.tagHeight >= SNAP.MIN_TAG_H, `The snap latch needs a label tag at least ${fmt(SNAP.MIN_TAG_H)} tall.`);
+      check(TAG_W >= SNAP.MIN_TAG_W, `The snap latch needs a label tag at least ${fmt(SNAP.MIN_TAG_W)} long.`);
     }
     return { W, L, H, WALL, T, SLOT_T, SLOT_D, TAG_W, tagMax, rail, store, scoopRun, scoopRise, volume, errors,
              label: { width: TAG_W - 2 * (rail - DIM.SLOT_CLR_W), height: p.tagHeight - DIM.NOTCH } };
@@ -435,21 +435,27 @@
 
   // ------------------------------------------------------------------ form
   const $ = (id) => document.getElementById(id);
-  const LENGTH_FIELDS = ["p-length", "p-width", "p-height", "p-tag", "p-taglen"];   // entered in the selected unit
-  const MM_FIELDS = ["p-tagt", "p-wall", "p-fit"];                                   // always in mm
+  // Every length field is shown in the selected unit. Each keeps its exact value in mm (data-mm), so switching
+  // units back and forth never drifts; typing into a field replaces it.
+  const FIELDS = { "p-length": 76.2, "p-width": 76.2, "p-height": 50.8, "p-tag": 25.4, "p-taglen": NaN,
+                   "p-tagt": 2, "p-wall": 1.6, "p-fit": 0.25 };                     // defaults, mm
   const radio = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
   const unit = () => radio("unit");
-  const num = (id) => parseFloat($(id).value);
-  const len = (id) => num(id) * (unit() === "in" ? 25.4 : 1);                       // length field, in mm
-  const dims = (...mm) => unit() === "in"                                           // "a × b × c" in the selected unit
+  const inch = () => unit() === "in";
+  const shown = (mm) => isNaN(mm) ? "" : String(inch() ? +(mm / 25.4).toFixed(3) : +mm.toFixed(2));
+  const setMM = (id, mm) => { $(id).dataset.mm = mm; $(id).value = shown(mm); };
+  const len = (id) => parseFloat($(id).dataset.mm);                                 // field value, in mm
+  const fmt = (mm) => inch() ? `${+(mm / 25.4).toFixed(3)} in` : `${+mm.toFixed(2)} mm`;   // for messages
+  const dims = (...mm) => inch()                                                    // "a × b × c" in the selected unit
     ? mm.map((v) => (v / 25.4).toFixed(2)).join(" × ") + " in"
     : mm.map((v) => v.toFixed(1)).join(" × ") + " mm";
+  for (const [id, mm] of Object.entries(FIELDS)) setMM(id, mm);
 
   function readParams() {
     return {
       length: len("p-length"), width: len("p-width"), height: len("p-height"),
       tagHeight: len("p-tag"), tagLen: len("p-taglen"),
-      tagT: num("p-tagt"), wall: num("p-wall"), fit: num("p-fit"),
+      tagT: len("p-tagt"), wall: len("p-wall"), fit: len("p-fit"),
       pullout: radio("pullout"), stackable: radio("tagtype") === "stack", latch: radio("latch") === "snap",
     };
   }
@@ -469,13 +475,15 @@
   function syncTagMax() {
     if (!tagAtMax) return;
     const mx = derive(readParams()).tagMax;
-    if (isFinite(mx)) $("p-taglen").value = unit() === "in" ? Math.floor(mx / 25.4 * 1000) / 1000 : Math.floor(mx * 10) / 10;
+    if (!isFinite(mx)) return;
+    const shownMax = inch() ? Math.floor(mx / 25.4 * 1000) / 1000 * 25.4 : Math.floor(mx * 100) / 100;
+    setMM("p-taglen", shownMax);
   }
 
   let current = null, currentName = "", timer = null, ready = false;   // last built shapes; CAD engine loaded?
   function rebuild() {
     syncTagMax();
-    const p = readParams(), d = derive(p);
+    const p = readParams(), d = derive(p, fmt);
     showNumbers(d);
     if (!ready) return;
     if (d.errors.length) { $("status").textContent = d.errors.join(" "); return; }
@@ -488,7 +496,7 @@
         current = m;
         currentName = `lista_bin_${Math.round(p.length)}x${Math.round(p.width)}x${Math.round(p.height)}mm`;
         showModel(m, d);
-        $("status").textContent = `Ready (built in ${((performance.now() - t0) / 1000).toFixed(1)} s). Drag to rotate, scroll to zoom.`;
+        $("status").textContent = `Ready (built in ${((performance.now() - t0) / 1000).toFixed(1)} s).`;
       } catch (err) {
         console.error(err);
         $("status").textContent = "Could not build this combination of parameters. Try different values.";
@@ -497,18 +505,17 @@
   }
   const schedule = () => { clearTimeout(timer); timer = setTimeout(rebuild, 400); };   // wait for typing to pause
 
-  for (const id of [...LENGTH_FIELDS, ...MM_FIELDS]) $(id).addEventListener("input", schedule);
+  for (const id of Object.keys(FIELDS)) $(id).addEventListener("input", () => {
+    $(id).dataset.mm = parseFloat($(id).value) * (inch() ? 25.4 : 1);           // NaN while empty
+    schedule();
+  });
   $("p-taglen").addEventListener("input", () => { tagAtMax = false; });
   $("taglen-max").addEventListener("click", () => { tagAtMax = true; rebuild(); });
   for (const name of ["pullout", "tagtype", "latch"])
     for (const el of document.getElementsByName(name)) el.addEventListener("change", rebuild);
   for (const el of document.getElementsByName("view")) el.addEventListener("change", applyView);
   for (const el of document.getElementsByName("unit")) el.addEventListener("change", () => {
-    const f = unit() === "in" ? 1 / 25.4 : 25.4;            // convert the entered lengths to the new unit
-    for (const id of LENGTH_FIELDS) {
-      const v = num(id);
-      if (!isNaN(v)) $(id).value = +(v * f).toFixed(unit() === "in" ? 3 : 1);
-    }
+    for (const id of Object.keys(FIELDS)) $(id).value = shown(len(id));
     for (const s of document.querySelectorAll(".u")) s.textContent = unit();
     rebuild();
   });
