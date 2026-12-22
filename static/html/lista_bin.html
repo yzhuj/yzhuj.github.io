@@ -96,7 +96,7 @@
 </div>
 <div style="margin-bottom: 10px;">
   <label style="display: inline-block; width: var(--calc-label-width);">Label tag thickness [mm]:</label>
-  <input type="number" id="p-tagt" step="0.1" min="0.8" max="3" style="width: 150px;" value="1">
+  <input type="number" id="p-tagt" step="0.1" min="0.8" max="3" style="width: 150px;" value="2">
 </div>
 <div style="margin-bottom: 10px;">
   <label style="display: inline-block; width: var(--calc-label-width);">Wall thickness [mm]:</label>
@@ -119,6 +119,13 @@
   <label for="tag-pull" style="margin-right: 12px;">Pull tab</label>
   <input type="radio" id="tag-stack" name="tagtype" value="stack">
   <label for="tag-stack">Stackable</label>
+</div>
+<div style="margin-bottom: 10px;">
+  <label style="display: inline-block; width: var(--calc-label-width);">Latch:</label>
+  <input type="radio" id="latch-snap" name="latch" value="snap" checked>
+  <label for="latch-snap" style="margin-right: 12px;">Snap</label>
+  <input type="radio" id="latch-none" name="latch" value="none">
+  <label for="latch-none">None</label>
 </div>
 <hr class="divider-line">
 <div style="margin-bottom: 10px;">
@@ -177,97 +184,177 @@
   import * as THREE from "three";
   import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-  // ------------------------------------------------------------------ model (port of the CadQuery script)
-  const F = {
-    SLOT_CLR_T: 0.30, SLOT_CLR_W: 0.40, STICKER_T: 0.20, LEAD_IN: 0.50,
-    FLOOR: 1.2, FOOT_CHAMFER: 0.4, STOW_GAP: 0.6, SIDE_RAIL: 4.0, NOTCH: 2.5,
-    GRIP_H: 7.0, GRIP_R: 5.0, FLARE_R: 3.0, RAIL_R: 1.6, SCOOP_RUN: 20.0, SCOOP_RISE: 12.0,
+  // ------------------------------------------------------------------ model
+  // All dimensions in mm. X runs along the front wall, Y from front to back, Z up; the front wall is at Y = 0.
+  // Shapes overlap by 0.01-0.1 mm where they are joined or cut, so the boolean operations leave no slivers.
+  const DIM = {
+    SLOT_CLR_T: 0.15,  // tag-to-slot clearance on each face (the sticker only covers the window, so needs no room)
+    SLOT_CLR_W: 0.40,  // tag-to-slot clearance at each end
+    LEAD_IN: 0.50,     // chamfer at the slot mouth
+    FLOOR: 1.2, FOOT_CHAMFER: 0.4,
+    STOW_GAP: 0.6,     // stowed tag sits this far below the rim
+    SIDE_RAIL: 4.0,    // width of the rails that hold the tag ends, measured from the slot end (wider with the snap latch)
+    NOTCH: 2.5,        // depth the stowed tag drops into the solid base
+    GRIP_H: 7.0, GRIP_R: 5.0, FLARE_R: 3.0, RAIL_R: 1.6,   // pull tab: height above rim, corner, flare, pinch rail
+    SCOOP_RUN: 20.0, SCOOP_RISE: 12.0,                      // elliptic pullout at the back wall
   };
+  // Snap latch: a spring beam along each tag end carries a nub. Each slot end gets, from the bottom up: a pocket,
+  // a bump, a relief channel (the beam hangs free while sliding) and a lead-in. The nub's top face and the pocket's
+  // top face are a shallow hook (30 deg from horizontal) so the tag takes a firm pull to release; their bottom faces
+  // are 45 deg so it clicks in easily. The pocket sits slightly low, so the seated beam stays flexed (PRELOAD): it
+  // presses the tag sideways and down onto the notch floor, which removes the play.
+  const SNAP = {
+    BEAM_W: 2.8, BEAM_L: 18.0,                      // beam width; length from the tag bottom up to its root
+    GAP_ROOT: 0.8, GAP_TIP: 1.8,                    // slit beside the beam, tapered: the beam's free end moves most
+    NUB: 1.4, NUB_TIP: 0.8, NUB_Z: 4.0,             // nub reach, flat at its tip, centre above the tag bottom
+    UP: 0.577,                                      // rise per unit reach of the top (hook) faces: tan 30 deg
+    PRELOAD: 0.3, TIP_CLR: 0.3, LO_CLR: 0.3,        // seated beam flex; pocket clearance at the tip and below the nub
+    HUMP: 1.0, CHAN_CLR: 0.1, LEAD: 1.5,            // flat above the pocket; nub clearance in the channel; rim lead-in
+    MIN_TAG_H: 22.0, MIN_TAG_W: 30.0,
+  };
+  SNAP.CHAN = SNAP.NUB - DIM.SLOT_CLR_W + SNAP.CHAN_CLR;   // relief channel depth
+  SNAP.END = SNAP.CHAN + SNAP.LEAD;                       // holder needed beside each slot end
+  SNAP.RAIL = DIM.SLOT_CLR_W + SNAP.BEAM_W + SNAP.GAP_TIP + 0.2;   // rail that hides the beam and its whole slit
 
+  // Derived sizes, the numbers shown on the page, and any input errors (no CAD needed)
   function derive(p) {
     const W = p.width - 2 * p.fit, L = p.length - 2 * p.fit, H = p.height;
-    const WALL = p.wall, T = p.tagT;                 // rails use the wall thickness
-    const SLOT_T = T + F.STICKER_T + 2 * F.SLOT_CLR_T;
-    const SLOT_D = p.tagHeight + F.STOW_GAP;
-    const tagMax = (W - 2 * WALL) - 2 * F.SLOT_CLR_W;
-    const TAG_W = p.tagLen;
-    const store = { length: L - 2 * WALL - (SLOT_T + WALL), width: W - 2 * WALL, height: H - F.FLOOR };
-    const scoopRun = Math.min(F.SCOOP_RUN, 0.4 * store.length);
-    const scoopRise = Math.min(F.SCOOP_RISE, 0.4 * store.height, scoopRun);
+    const WALL = p.wall, T = p.tagT, TAG_W = p.tagLen;    // the rails use the wall thickness too
+    const SLOT_T = T + 2 * DIM.SLOT_CLR_T;
+    const SLOT_D = p.tagHeight + DIM.STOW_GAP;
+    // with the snap latch, the relief channel and lead-in must stay inside the tag holder
+    const tagMax = (W - 2 * WALL) - 2 * DIM.SLOT_CLR_W - (p.latch ? 2 * SNAP.END : 0);
+    const rail = p.latch ? SNAP.RAIL : DIM.SIDE_RAIL;
+    const store = { length: L - 2 * WALL - (SLOT_T + WALL), width: W - 2 * WALL, height: H - DIM.FLOOR };
+    const scoopRun = Math.min(DIM.SCOOP_RUN, 0.4 * store.length);
+    const scoopRise = Math.min(DIM.SCOOP_RISE, 0.4 * store.height, scoopRun);
     const scoopArea = p.pullout === "ellipse" ? scoopRun * scoopRise * (1 - Math.PI / 4) : 0;
     const volume = (store.length * store.width * store.height - scoopArea * store.width) / 1000;
+
     const errors = [];
-    if (!(p.fit >= 0 && p.fit <= 1)) errors.push("Fit clearance must be between 0 and 1 mm.");
-    if (!(WALL >= 0.8 && WALL <= 4)) errors.push("Wall thickness must be between 0.8 and 4 mm.");
-    if (!(T >= 0.8 && T <= 3)) errors.push("Label tag thickness must be between 0.8 and 3 mm.");
-    if (!(p.width >= 25)) errors.push("Width must be at least 25 mm (1 in).");
-    else if (!(tagMax >= 18)) errors.push("Box is too narrow for these walls; make it wider or the walls thinner.");
-    else if (!(TAG_W >= 18)) errors.push("Label tag length must be at least 18 mm (0.71 in).");
-    else if (!(TAG_W <= tagMax + 1e-6)) errors.push("Label tag is longer than the inside width (use Max).");
-    if (!(p.length >= 30)) errors.push("Length must be at least 30 mm (1.2 in).");
-    if (!(p.tagHeight >= 10)) errors.push("Label tag height must be at least 10 mm (0.4 in).");
-    if (!(SLOT_D <= H - F.FLOOR - 1.5)) errors.push("Label tag is too tall for this box height.");
-    if (!(W <= 400 && L <= 400 && H <= 300)) errors.push("Box is larger than this generator supports.");
-    if (!(store.length >= 10)) errors.push("Box is too short for the tag holder.");
-    return { W, L, H, WALL, T, SLOT_T, SLOT_D, TAG_W, tagMax, store, scoopRun, scoopRise, volume, errors,
-             label: { width: TAG_W - 2 * (F.SIDE_RAIL - F.SLOT_CLR_W), height: p.tagHeight - F.NOTCH } };
+    const check = (ok, msg) => { if (!ok) errors.push(msg); };   // ok is false for empty fields (NaN), too
+    check(p.fit >= 0 && p.fit <= 1, "Fit clearance must be between 0 and 1 mm.");
+    check(WALL >= 0.8 && WALL <= 4, "Wall thickness must be between 0.8 and 4 mm.");
+    check(T >= 0.8 && T <= 3, "Label tag thickness must be between 0.8 and 3 mm.");
+    if (!(p.width >= 25)) check(false, "Width must be at least 25 mm (1 in).");
+    else if (!(tagMax >= 18)) check(false, "Box is too narrow for these walls; make it wider or the walls thinner.");
+    else if (!(TAG_W >= 18)) check(false, "Label tag length must be at least 18 mm (0.71 in).");
+    else check(TAG_W <= tagMax + 1e-6, p.latch
+      ? `Label tag is too long for the snap latch, which needs ${SNAP.END.toFixed(1)} mm of holder at each end (use Max).`
+      : "Label tag is longer than the inside width (use Max).");
+    check(p.length >= 30, "Length must be at least 30 mm (1.2 in).");
+    check(p.tagHeight >= 10, "Label tag height must be at least 10 mm (0.4 in).");
+    check(SLOT_D <= H - DIM.FLOOR - 1.5, "Label tag is too tall for this box height.");
+    check(W <= 400 && L <= 400 && H <= 300, "Box is larger than this generator supports.");
+    check(store.length >= 10, "Box is too short for the tag holder.");
+    if (p.latch) {
+      check(p.tagHeight >= SNAP.MIN_TAG_H, "The snap latch needs a label tag at least 22 mm (0.87 in) tall.");
+      check(TAG_W >= SNAP.MIN_TAG_W, "The snap latch needs a label tag at least 30 mm (1.18 in) long.");
+    }
+    return { W, L, H, WALL, T, SLOT_T, SLOT_D, TAG_W, tagMax, rail, store, scoopRun, scoopRise, volume, errors,
+             label: { width: TAG_W - 2 * (rail - DIM.SLOT_CLR_W), height: p.tagHeight - DIM.NOTCH } };
   }
 
+  // Builds the bin, the tag (in its stowed position) and the tag laid flat for printing
   function buildBin(p, d) {
-    const { W, L, H, WALL, T, SLOT_T, SLOT_D, TAG_W } = d;
+    const { W, L, H, WALL, T, SLOT_T, SLOT_D, TAG_W, rail } = d;
     const box = (x0, y0, z0, x1, y1, z1) => R.makeBox([x0, y0, z0], [x1, y1, z1]);
-    const yzExtrude = (drawing, x0, len) => drawing.sketchOnPlane("YZ", [x0, 0, 0]).extrude(len);
-    const poly = (pts) => { let s = R.draw(pts[0]); for (const q of pts.slice(1)) s = s.lineTo(q); return s.close(); };
+    const poly = (pts) => pts.slice(1).reduce((s, q) => s.lineTo(q), R.draw(pts[0])).close();
+    const yzExtrude = (drawing, x, len) => drawing.sketchOnPlane("YZ", [x, 0, 0]).extrude(len);   // toward +X
+    const xzExtrude = (drawing, y, len) => drawing.sketchOnPlane("XZ", [0, y, 0]).extrude(len);   // toward -Y
+    // snap latch profiles in the XZ plane, for the tag end at xe; s = +1 at the right end, -1 at the left
+    const nubShape = (xe, s) => poly([
+      [xe, zNub - SNAP.NUB_TIP / 2 - SNAP.NUB], [xe + s * SNAP.NUB, zNub - SNAP.NUB_TIP / 2],
+      [xe + s * SNAP.NUB, zNub + SNAP.NUB_TIP / 2], [xe, zNub + SNAP.NUB_TIP / 2 + SNAP.UP * SNAP.NUB]]);
+    const pocketFaces = (xe, s) => {        // pocket top face = top face of the nub when flexed by PRELOAD
+      const xt = xe + s * (SNAP.NUB - SNAP.PRELOAD);
+      return {
+        floor: xt + s * SNAP.TIP_CLR,
+        top: (x) => zNub + SNAP.NUB_TIP / 2 + SNAP.UP * s * (xt - x),
+        bottom: (x) => zNub - SNAP.NUB_TIP / 2 - s * (xt - x) - SNAP.LO_CLR,
+      };
+    };
 
-    // bin shell
+    // key heights and positions (Z = 0 is the bottom of the bin)
+    const zr = H - SLOT_D;                         // tag bottom when stowed (bottom of the notch)
+    const zw = zr + DIM.NOTCH;                     // top of the solid base (bottom of the window between the rails)
+    const zt = zr + p.tagHeight;                   // top edge of the tag plate
+    const zNub = zr + SNAP.NUB_Z;                  // snap latch nub centre
+    const ys = WALL + SLOT_T, yb = ys + WALL;      // inner face of the slot, inner face of the holder
+    const cx = W / 2;
+    const x0 = cx - TAG_W / 2, x1 = cx + TAG_W / 2;                       // tag ends (centred)
+    const sx0 = x0 - DIM.SLOT_CLR_W, sx1 = x1 + DIM.SLOT_CLR_W;           // slot ends
+    const y0 = WALL + DIM.SLOT_CLR_T;                                     // tag front face
+
+    // ---- bin: shell
     const rOut = Math.max(3.0, WALL + 1.0);
     let b = R.drawRoundedRectangle(W, L, rOut).translate(W / 2, L / 2).sketchOnPlane("XY").extrude(H);
-    b = b.chamfer(F.FOOT_CHAMFER, (e) => e.inPlane("XY", 0));
+    b = b.chamfer(DIM.FOOT_CHAMFER, (e) => e.inPlane("XY", 0));
     b = b.cut(R.drawRoundedRectangle(W - 2 * WALL, L - 2 * WALL, rOut - WALL)
-      .translate(W / 2, L / 2).sketchOnPlane("XY", [0, 0, F.FLOOR]).extrude(H));
+      .translate(W / 2, L / 2).sketchOnPlane("XY", [0, 0, DIM.FLOOR]).extrude(H));
 
-    // tag holder: a solid block along the front wall, then the slot and the window between the rails are cut out
-    const zr = H - SLOT_D;                         // tag bottom when stowed (bottom of the notch)
-    const zw = zr + F.NOTCH;                       // top of the solid base (bottom of the window)
-    const ys = WALL + SLOT_T, yb = ys + WALL;      // inner face of slot, inner face of holder (rails = wall thickness)
-    const sx0 = W / 2 - TAG_W / 2 - F.SLOT_CLR_W, sx1 = W / 2 + TAG_W / 2 + F.SLOT_CLR_W;   // slot ends (tag centred)
-    b = b.fuse(box(WALL - 0.05, WALL - 0.05, F.FLOOR - 0.1, W - WALL + 0.05, yb, H));
-    b = b.cut(box(sx0, WALL, zr, sx1, ys, H + 1));                                   // slot incl. bottom notch
-    b = b.cut(box(sx0 + F.SIDE_RAIL, ys - 0.01, zw, sx1 - F.SIDE_RAIL, yb + 0.5, H + 1));   // window between rails
-    b = b.cut(yzExtrude(poly([[WALL - F.LEAD_IN, H + 0.01], [WALL, H - F.LEAD_IN],
-                              [ys, H - F.LEAD_IN], [ys + F.LEAD_IN, H + 0.01]]), sx0, sx1 - sx0));
+    // ---- bin: tag holder, a solid block along the front wall with the slot and the window cut out of it
+    b = b.fuse(box(WALL - 0.05, WALL - 0.05, DIM.FLOOR - 0.1, W - WALL + 0.05, yb, H));
+    b = b.cut(box(sx0, WALL, zr, sx1, ys, H + 1));                                         // slot, incl. the notch
+    b = b.cut(box(sx0 + rail, ys - 0.01, zw, sx1 - rail, yb + 0.5, H + 1));                 // window between rails
+    b = b.cut(yzExtrude(poly([[WALL - DIM.LEAD_IN, H + 0.01], [WALL, H - DIM.LEAD_IN],
+                              [ys, H - DIM.LEAD_IN], [ys + DIM.LEAD_IN, H + 0.01]]), sx0, sx1 - sx0));
+    if (p.latch) {                                 // both slot ends: pocket, then bump, relief channel and lead-in above it
+      for (const [xe, xs, s] of [[x0, sx0, -1], [x1, sx1, 1]]) {
+        const f = pocketFaces(xe, s), zc = f.top(xs) + SNAP.HUMP;
+        const pocket = poly([[xs, f.bottom(xs)], [f.floor, f.bottom(f.floor)], [f.floor, f.top(f.floor)], [xs, f.top(xs)]]);
+        const channel = poly([[xs, zc], [xs + s * SNAP.CHAN, zc + SNAP.CHAN], [xs + s * SNAP.CHAN, H - SNAP.LEAD],
+                              [xs + s * SNAP.END, H + 0.01], [xs, H + 0.01]]);
+        for (const cut of [pocket, channel]) b = b.cut(xzExtrude(cut, ys, SLOT_T));
+      }
+    }
+
+    // ---- bin: elliptic pullout where the back wall meets the floor
     if (p.pullout === "ellipse") {
       const yw = L - WALL, a = d.scoopRun, c = d.scoopRise;
-      const blk = box(WALL - 0.05, yw - a, F.FLOOR - 0.05, W - WALL + 0.05, yw + 0.05, F.FLOOR + c);
-      b = b.fuse(blk.cut(yzExtrude(R.drawEllipse(a, c).translate(yw - a, F.FLOOR + c), WALL - 1, W - 2 * WALL + 2)));
+      const blk = box(WALL - 0.05, yw - a, DIM.FLOOR - 0.05, W - WALL + 0.05, yw + 0.05, DIM.FLOOR + c);
+      b = b.fuse(blk.cut(yzExtrude(R.drawEllipse(a, c).translate(yw - a, DIM.FLOOR + c), WALL - 1, W - 2 * WALL + 2)));
     }
 
-    // tag, modelled in its stowed position
-    const cx = W / 2, x0 = cx - TAG_W / 2, x1 = cx + TAG_W / 2, y0 = WALL + F.SLOT_CLR_T, z0 = zr;
-    const zt = z0 + p.tagHeight;
-    const edgeAt = (pts) => (e) => e.inDirection("Y").either(
+    // ---- tag: plate with rounded corners
+    const edgeAt = (pts) => (e) => e.inDirection("Y").either(      // edges along Y through the given (x, z) points
       pts.map(([px, pz]) => (f) => f.inBox([px - 0.1, y0 - 0.1, pz - 0.1], [px + 0.1, y0 + T + 0.1, pz + 0.1])));
-    let t = box(x0, y0, z0, x1, y0 + T, zt).fillet(1.0, edgeAt([[x0, z0], [x1, z0], [x0, zt], [x1, zt]]));
-    if (!p.stackable) {
-      const gt = H + F.GRIP_H, gw = Math.min(22, TAG_W - 10), gr = Math.min(F.GRIP_R, gw / 2 - 1);
+    let t = box(x0, y0, zr, x1, y0 + T, zt).fillet(1.0, edgeAt([[x0, zr], [x1, zr], [x0, zt], [x1, zt]]));
+
+    if (!p.stackable) {                            // ---- tag: pull tab with a half-round pinch rail on the back
+      const gt = H + DIM.GRIP_H, gw = Math.min(22, TAG_W - 10), gr = Math.min(DIM.GRIP_R, gw / 2 - 1);
       t = t.fuse(box(cx - gw / 2, y0, zt - 0.01, cx + gw / 2, y0 + T, gt));
       t = t.fillet(gr, edgeAt([[cx - gw / 2, gt], [cx + gw / 2, gt]]));
-      t = t.fillet(F.FLARE_R, edgeAt([[cx - gw / 2, zt], [cx + gw / 2, zt]]));
-      const rl = gw - 2 * gr, rz = gt - F.RAIL_R - 0.4, ry = y0 + T;
-      let rail = R.makeCylinder(F.RAIL_R, rl, [cx - rl / 2, ry, rz], [1, 0, 0]);
-      for (const ex of [cx - rl / 2, cx + rl / 2]) rail = rail.fuse(R.makeSphere(F.RAIL_R).translate([ex, ry, rz]));
-      t = t.fuse(rail.intersect(box(cx - 50, ry - 0.01, rz - 10, cx + 50, ry + 10, rz + 10)));
-    } else {                                                   // fingernail slot near the top edge
+      t = t.fillet(DIM.FLARE_R, edgeAt([[cx - gw / 2, zt], [cx + gw / 2, zt]]));
+      const rl = gw - 2 * gr, rz = gt - DIM.RAIL_R - 0.4, ry = y0 + T;
+      let rail = R.makeCylinder(DIM.RAIL_R, rl, [cx - rl / 2, ry, rz], [1, 0, 0]);
+      for (const ex of [cx - rl / 2, cx + rl / 2]) rail = rail.fuse(R.makeSphere(DIM.RAIL_R).translate([ex, ry, rz]));
+      t = t.fuse(rail.intersect(box(cx - 50, ry - 0.01, rz - 10, cx + 50, ry + 10, rz + 10)));   // back half only
+    } else {                                       // ---- tag: stackable, flush, with a fingernail slot near the top
       const sw = Math.min(14, TAG_W - 10), sh = 3, sz = zt - 2.5 - sh / 2;
-      let slot = box(cx - sw / 2 + sh / 2, y0 - 1, sz - sh / 2, cx + sw / 2 - sh / 2, y0 + T + 1, sz + sh / 2);
-      for (const ex of [cx - sw / 2 + sh / 2, cx + sw / 2 - sh / 2])
-        slot = slot.fuse(R.makeCylinder(sh / 2, T + 2, [ex, y0 - 1, sz], [0, 1, 0]));
+      const ends = [cx - sw / 2 + sh / 2, cx + sw / 2 - sh / 2];
+      let slot = box(ends[0], y0 - 1, sz - sh / 2, ends[1], y0 + T + 1, sz + sh / 2);
+      for (const ex of ends) slot = slot.fuse(R.makeCylinder(sh / 2, T + 2, [ex, y0 - 1, sz], [0, 1, 0]));
       t = t.cut(slot);
     }
-    let tf = t.clone().rotate(90, [0, 0, 0], [1, 0, 0]);      // print orientation
-    const mn = tf.boundingBox.bounds[0];
-    tf = tf.translate([-mn[0], -mn[1], -mn[2]]);
-    return { bin: b, tag: t, tagFlat: tf };
+
+    if (p.latch) {                                 // ---- tag: spring beam along each end, each with a nub
+      const bl = Math.min(SNAP.BEAM_L, p.tagHeight - 4), zRoot = zr + bl, r = SNAP.GAP_ROOT / 2;
+      const widen = (SNAP.GAP_TIP - SNAP.GAP_ROOT) / bl;                    // taper per mm below the root
+      for (const [xe, s] of [[x0, -1], [x1, 1]]) {
+        const xi = xe - s * SNAP.BEAM_W;                                    // inner face of the beam
+        const slit = poly([[xi, zr - 1], [xi - s * (SNAP.GAP_TIP + widen), zr - 1],
+                           [xi - s * SNAP.GAP_ROOT, zRoot], [xi, zRoot]]);
+        t = t.cut(xzExtrude(slit, y0 + T + 1, T + 2));
+        t = t.cut(R.makeCylinder(r, T + 2, [xi - s * r, y0 - 1, zRoot], [0, 1, 0]));   // rounded end at the root
+        t = t.fuse(xzExtrude(nubShape(xe, s), y0 + T, T));
+      }
+    }
+
+    // ---- tag laid flat for printing (plain front face down), moved to the origin
+    const flat = t.clone().rotate(90, [0, 0, 0], [1, 0, 0]);
+    const mn = flat.boundingBox.bounds[0];
+    return { bin: b, tag: t, tagFlat: flat.translate([-mn[0], -mn[1], -mn[2]]) };
   }
 
   // ------------------------------------------------------------------ viewer
@@ -297,7 +384,7 @@
 
   // wireframe: bin faces nearly invisible so its hidden edges show through; the tag stays solid
   function applyView() {
-    const wire = document.querySelector('input[name="view"]:checked').value === "wire";
+    const wire = radio("view") === "wire";
     for (const o of parts.children) {
       if (o.userData.role !== "bin") continue;
       if (o.isMesh) {
@@ -345,11 +432,13 @@
 
   // ------------------------------------------------------------------ form
   const $ = (id) => document.getElementById(id);
+  const LENGTH_FIELDS = ["p-length", "p-width", "p-height", "p-tag", "p-taglen"];   // entered in the selected unit
+  const MM_FIELDS = ["p-tagt", "p-wall", "p-fit"];                                   // always in mm
   const radio = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
   const unit = () => radio("unit");
-  const num = (id) => parseFloat($(id).value);                                // value as entered
-  const len = (id) => num(id) * (unit() === "in" ? 25.4 : 1);                 // length field, in mm
-  const dims = (...mm) => unit() === "in"                                     // "a × b × c" in the selected unit
+  const num = (id) => parseFloat($(id).value);
+  const len = (id) => num(id) * (unit() === "in" ? 25.4 : 1);                       // length field, in mm
+  const dims = (...mm) => unit() === "in"                                           // "a × b × c" in the selected unit
     ? mm.map((v) => (v / 25.4).toFixed(2)).join(" × ") + " in"
     : mm.map((v) => v.toFixed(1)).join(" × ") + " mm";
 
@@ -358,21 +447,21 @@
       length: len("p-length"), width: len("p-width"), height: len("p-height"),
       tagHeight: len("p-tag"), tagLen: len("p-taglen"),
       tagT: num("p-tagt"), wall: num("p-wall"), fit: num("p-fit"),
-      pullout: radio("pullout"), stackable: radio("tagtype") === "stack",
+      pullout: radio("pullout"), stackable: radio("tagtype") === "stack", latch: radio("latch") === "snap",
     };
   }
 
   function showNumbers(d) {
     const ok = !d.errors.length;
+    const volume = unit() === "in" ? `${(d.volume / 16.387).toFixed(1)} in³` : `${d.volume.toFixed(0)} mL`;
     $("r-store").textContent = ok ? dims(d.store.length, d.store.width, d.store.height) : "—";
-    $("r-volume").textContent = !ok ? "—" : unit() === "in" ? `${(d.volume / 16.387).toFixed(1)} in³` : `${d.volume.toFixed(0)} mL`;
+    $("r-volume").textContent = ok ? volume : "—";
     $("r-outside").textContent = ok ? dims(d.L, d.W, d.H) : "—";
     $("r-label").textContent = ok ? dims(d.label.width, d.label.height) : "—";
   }
 
-  let current = null, currentName = "", timer = null, ready = false;
-
-  // "Max" keeps the tag at full length while the width or walls change, until a length is typed
+  // "Max" keeps the tag at full length while the width, walls or latch change, until a length is typed.
+  // The value is rounded down so it never exceeds the maximum.
   let tagAtMax = true;
   function syncTagMax() {
     if (!tagAtMax) return;
@@ -380,6 +469,7 @@
     if (isFinite(mx)) $("p-taglen").value = unit() === "in" ? Math.floor(mx / 25.4 * 1000) / 1000 : Math.floor(mx * 10) / 10;
   }
 
+  let current = null, currentName = "", timer = null, ready = false;   // last built shapes; CAD engine loaded?
   function rebuild() {
     syncTagMax();
     const p = readParams(), d = derive(p);
@@ -391,7 +481,7 @@
       try {
         const t0 = performance.now();
         const m = buildBin(p, d);
-        if (current) for (const s of Object.values(current)) s.delete();
+        if (current) for (const s of Object.values(current)) s.delete();   // free the previous shapes' memory
         current = m;
         currentName = `lista_bin_${Math.round(p.length)}x${Math.round(p.width)}x${Math.round(p.height)}mm`;
         showModel(m, d);
@@ -402,17 +492,18 @@
       }
     }, 20);
   }
-  const schedule = () => { clearTimeout(timer); timer = setTimeout(rebuild, 400); };
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(rebuild, 400); };   // wait for typing to pause
 
-  for (const id of ["p-length", "p-width", "p-height", "p-tag", "p-taglen", "p-tagt", "p-wall", "p-fit"]) $(id).addEventListener("input", schedule);
+  for (const id of [...LENGTH_FIELDS, ...MM_FIELDS]) $(id).addEventListener("input", schedule);
   $("p-taglen").addEventListener("input", () => { tagAtMax = false; });
   $("taglen-max").addEventListener("click", () => { tagAtMax = true; rebuild(); });
-  for (const el of document.querySelectorAll('input[name="pullout"], input[name="tagtype"]')) el.addEventListener("change", rebuild);
-  for (const el of document.querySelectorAll('input[name="view"]')) el.addEventListener("change", applyView);
-  for (const el of document.querySelectorAll('input[name="unit"]')) el.addEventListener("change", () => {
-    const f = unit() === "in" ? 1 / 25.4 : 25.4;            // convert the entered values to the new unit
-    for (const id of ["p-length", "p-width", "p-height", "p-tag", "p-taglen"]) {
-      const v = parseFloat($(id).value);
+  for (const name of ["pullout", "tagtype", "latch"])
+    for (const el of document.getElementsByName(name)) el.addEventListener("change", rebuild);
+  for (const el of document.getElementsByName("view")) el.addEventListener("change", applyView);
+  for (const el of document.getElementsByName("unit")) el.addEventListener("change", () => {
+    const f = unit() === "in" ? 1 / 25.4 : 25.4;            // convert the entered lengths to the new unit
+    for (const id of LENGTH_FIELDS) {
+      const v = num(id);
       if (!isNaN(v)) $(id).value = +(v * f).toFixed(unit() === "in" ? 3 : 1);
     }
     for (const s of document.querySelectorAll(".u")) s.textContent = unit();
