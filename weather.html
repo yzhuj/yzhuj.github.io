@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-en="Local Weather" data-zh="本地天气">本地天气</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #111417;
+      color: #f1f3f5;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: clamp(1rem, 5vw, 4rem) 1rem; }
+    main { max-width: 46rem; margin: auto; }
+    header, footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    header { margin-bottom: 1rem; }
+    h1, h2, p, dl { margin: 0; }
+    h1 { font-size: clamp(1.6rem, 5vw, 2.5rem); line-height: 1.15; }
+    h2 { font-size: 1.15rem; margin-bottom: 0.75rem; }
+    #zip, #updated, dt, footer { color: #b0bac4; font-size: 0.875rem; }
+    #zip { margin-top: 0.35rem; }
+    button {
+      background: #23292f; border: 1px solid #59636d; color: inherit;
+      border-radius: 0.65rem; padding: 0.55rem 0.85rem; font: inherit; cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .current {
+      background: #1b2025; border: 1px solid #39434d;
+      border-radius: 1.25rem; padding: clamp(1rem, 4vw, 2rem); margin-bottom: 1.6rem;
+    }
+    .reading { display: flex; align-items: center; gap: 0.9rem; }
+    #symbol { font-size: clamp(2rem, 9vw, 4rem); }
+    #temperature { font-size: clamp(3.5rem, 13vw, 6.25rem); line-height: 1; letter-spacing: -0.06em; }
+    #condition { margin-top: 0.6rem; font-size: 1.2rem; }
+    #updated { margin-top: 0.35rem; }
+    dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.65rem; margin-top: 1.5rem; }
+    dl div { border-top: 1px solid #39434d; padding-top: 0.6rem; }
+    dd { margin: 0.2rem 0 0; font-weight: 600; }
+    ul { padding: 0; margin: 0; list-style: none; }
+    li {
+      display: grid; grid-template-columns: minmax(4rem, 0.7fr) 1.5fr auto;
+      align-items: center; gap: 0.75rem; padding: 0.8rem 0.55rem;
+      border-bottom: 1px solid #39434d; font-size: 0.95rem;
+    }
+    .range { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .low { color: #b0bac4; }
+    .hourly { margin-bottom: 1.6rem; }
+    .plots { display: grid; gap: 0.65rem; }
+    figure { margin: 0; padding: 0.65rem; min-width: 0; background: #1b2025; border: 1px solid #39434d; border-radius: 0.65rem; }
+    figcaption { font-size: 0.9rem; font-weight: 600; }
+    canvas { display: block; width: 100%; height: 8.5rem; }
+    details { margin-top: 0.75rem; }
+    summary { cursor: pointer; margin-bottom: 0.35rem; }
+    .daily-condition { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); align-items: center; gap: 0.35rem; }
+    .daily-condition .weather-emoji { margin-right: 0; text-align: center; }
+    footer details { margin-top: 0; }
+    #zip-form { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+    .language-setting { margin-top: 0.5rem; }
+    #language, #zip-input { padding: 0.45rem; border: 1px solid #59636d; border-radius: 0.45rem; font: inherit; }
+    #zip-input { width: 6rem; }
+    .table-wrap {
+      max-height: 24rem; overflow: auto;
+      border: 1px solid #39434d; border-radius: 0.65rem;
+    }
+    table {
+      width: 100%; border-spacing: 0; font-size: 0.875rem; font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: 0.35rem clamp(0.35rem, 1.4vw, 0.75rem);
+      border-bottom: 1px solid #323b44; text-align: left;
+    }
+    thead th { position: sticky; top: 0; background: #23292f; z-index: 1; }
+    tbody tr:last-child > * { border-bottom: 0; }
+    th:first-child, .numeric { white-space: nowrap; }
+    .numeric { text-align: right; }
+    .weather-emoji { margin-right: 0.25rem; }
+    .table-note { margin-top: 0.45rem; color: #b0bac4; font-size: 0.8rem; }
+    #status:not(:empty) { padding: 0.75rem 0; color: #b0bac4; }
+    footer { margin-top: 1.25rem; flex-wrap: wrap; }
+    a { color: #a6dcff; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1 id="location">本地天气</h1>
+        <p id="zip"></p>
+      </div>
+      <button id="refresh" type="button" data-en="Refresh" data-zh="刷新">刷新</button>
+    </header>
+    <noscript data-en="Enable JavaScript to load the weather." data-zh="请启用 JavaScript 以加载天气。">请启用 JavaScript 以加载天气。</noscript>
+    <p id="status" role="status"></p>
+    <div id="weather" hidden>
+      <section class="current" id="current-conditions" aria-label="当前天气">
+        <div class="reading">
+          <span id="symbol" aria-hidden="true"></span>
+          <strong id="temperature"></strong>
+        </div>
+        <p id="condition"></p>
+        <p id="updated"></p>
+        <dl>
+          <div><dt data-en="Feels like" data-zh="体感温度">体感温度</dt><dd id="feels"></dd></div>
+          <div><dt data-en="Humidity" data-zh="湿度">湿度</dt><dd id="humidity"></dd></div>
+          <div><dt data-en="Wind" data-zh="风速">风速</dt><dd id="wind"></dd></div>
+        </dl>
+      </section>
+      <section class="hourly" aria-labelledby="hourly-title">
+        <h2 id="hourly-title" data-en="Next 24 hours" data-zh="未来 24 小时">未来 24 小时</h2>
+        <div class="plots" id="hourly-plots" aria-describedby="hourly-note">
+          <figure><figcaption id="temp-title" data-en="Temperature (°C)" data-zh="气温（°C）">气温（°C）</figcaption><canvas id="temp-plot" role="img" aria-labelledby="temp-title"></canvas></figure>
+          <figure><figcaption id="precip-title" data-en="Precipitation chance (%)" data-zh="降水概率（%）">降水概率（%）</figcaption><canvas id="precip-plot" role="img" aria-labelledby="precip-title"></canvas></figure>
+          <figure><figcaption id="wind-title" data-en="Wind speed (mph)" data-zh="风速（英里/小时）">风速（英里/小时）</figcaption><canvas id="wind-plot" role="img" aria-labelledby="wind-title"></canvas></figure>
+        </div>
+        <p class="table-note" id="hourly-note" data-en="Local times. Precipitation chance includes rain and snow for the hour ending at the time shown." data-zh="时间均为当地时间。降水概率包含雨和雪，对应截至所示时间的前一小时。">时间均为当地时间。降水概率包含雨和雪，对应截至所示时间的前一小时。</p>
+        <details>
+          <summary data-en="Hourly values and conditions" data-zh="逐小时天气详情">逐小时天气详情</summary>
+          <div class="table-wrap" role="region" tabindex="0" aria-labelledby="hourly-title">
+            <table aria-labelledby="hourly-title" aria-describedby="hourly-note">
+              <thead>
+                <tr>
+                  <th scope="col" data-en="Time" data-zh="时间">时间</th>
+                  <th scope="col" data-en="Weather" data-zh="天气">天气</th>
+                  <th scope="col" class="numeric" data-en="Temp." data-zh="气温">气温</th>
+                  <th scope="col" class="numeric"><abbr id="precip-label" title="降水概率" data-en="Precip." data-zh="降水">降水</abbr></th>
+                  <th scope="col" class="numeric" data-en="Wind" data-zh="风速">风速</th>
+                </tr>
+              </thead>
+              <tbody id="hourly-forecast"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+      <section aria-labelledby="forecast-title">
+        <h2 id="forecast-title" data-en="5-day forecast" data-zh="未来 5 天天气预报">未来 5 天天气预报</h2>
+        <ul id="forecast"></ul>
+      </section>
+    </div>
+    <p id="fallback" hidden>
+      <a id="forecast-link" href="https://forecast.weather.gov/" target="_blank" rel="noopener" data-en="Open the National Weather Service forecast" data-zh="查看美国国家气象局预报">
+        查看美国国家气象局预报
+      </a>
+    </p>
+    <footer>
+      <a href="https://open-meteo.com/" data-en="Weather data by Open-Meteo" data-zh="天气数据由 Open-Meteo 提供">天气数据由 Open-Meteo 提供</a>
+      <details>
+        <summary data-en="Settings" data-zh="设置">设置</summary>
+        <form id="zip-form" novalidate>
+          <label for="zip-input" data-en="U.S. ZIP code" data-zh="美国邮政编码">美国邮政编码</label>
+          <input id="zip-input" name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" required>
+          <button id="zip-submit" type="submit" data-en="Apply" data-zh="应用">应用</button>
+        </form>
+        <div class="language-setting">
+          <label for="language" data-en="Language" data-zh="语言">语言</label>
+          <select id="language">
+            <option value="zh-CN" lang="zh-CN">简体中文</option>
+            <option value="en-US" lang="en-US">English</option>
+          </select>
+        </div>
+      </details>
+    </footer>
+  </main>
+  <script>
+    // Change this string to set the location. Keep any leading zero.
+    const DEFAULT_ZIP = '20854';
+    let language = 'zh-CN';
+    let zip = DEFAULT_ZIP;
+    try {
+      if (localStorage.getItem('weather-language') === 'en-US') language = 'en-US';
+      const savedZip = localStorage.getItem('weather-zip');
+      if (/^[0-9]{5}$/.test(savedZip)) zip = savedZip;
+    } catch {
+      // The ZIP can still be changed when browser storage is unavailable.
+    }
+    const predefinedLocations = {
+      '02138': { name: 'Cambridge', admin1: 'Massachusetts', nameZh: '剑桥', adminZh: '马萨诸塞州', latitude: 42.38, longitude: -71.13 },
+      '20854': { name: 'Potomac', admin1: 'Maryland', nameZh: '波托马克', adminZh: '马里兰州', latitude: 39.03877, longitude: -77.19215 }
+    };
+
+    const chinese = {
+      "Local Weather": "本地天气",
+      "ZIP ": "邮政编码 ",
+      "Sunny": "晴",
+      "Clear": "晴朗",
+      "Mostly sunny": "大致晴朗",
+      "Mostly clear": "大致晴朗",
+      "Partly cloudy": "局部多云",
+      "Overcast": "阴",
+      "Fog": "雾",
+      "Freezing precipitation": "冻雨或冻毛毛雨",
+      "Drizzle": "毛毛雨",
+      "Rain": "雨",
+      "Snow": "雪",
+      "Thunderstorms": "雷暴",
+      "Conditions unavailable": "暂无天气状况",
+      "Forecast unavailable": "暂无预报",
+      "Today": "今天",
+      "High ": "最高气温 ",
+      ", low ": "，最低气温 ",
+      "As of ": "截至 ",
+      " mph": " 英里/小时",
+      "Current conditions": "当前天气",
+      "Chance of precipitation": "降水概率",
+      "Loading weather…": "正在加载天气…",
+      "Enter a five-digit U.S. ZIP code.": "请输入五位数的美国邮政编码。",
+      "No location found for ZIP ": "找不到此邮政编码对应的地点：",
+      "This page could not load live weather from Open-Meteo": "无法从 Open-Meteo 加载实时天气",
+      " Try Refresh.": " 请尝试刷新。",
+      " If you’re in a preview, download the file and open it in your browser.": " 如果正在预览，请下载文件并在浏览器中打开。",
+      " The previous forecast is still displayed.": " 当前仍显示上一次的预报。"
+    };
+    const t = text => language === 'zh-CN' ? (chinese[text] ?? text) : text;
+
+    const element = id => document.getElementById(id);
+    const setText = (id, value) => { element(id).textContent = value; };
+    const measure = (value, unit) => Number.isFinite(value) ? Math.round(value) + unit : '—';
+    const temperature = value => measure(value, '°C');
+    const format = options => new Intl.DateTimeFormat(language, options);
+    let activePlace;
+    let activeWeather;
+    let statusParts = [];
+
+    function setStatus(...parts) {
+      statusParts = parts;
+      setText('status', parts.map(t).join(''));
+    }
+
+    function applyLanguage() {
+      document.documentElement.lang = language;
+      for (const label of document.querySelectorAll('[data-zh]')) {
+        label.textContent = language === 'zh-CN' ? label.dataset.zh : label.dataset.en;
+      }
+      element('language').value = language;
+      element('current-conditions').setAttribute('aria-label', t('Current conditions'));
+      element('precip-label').title = t('Chance of precipitation');
+      setText('zip', t('ZIP ') + zip);
+      if (activePlace) showLocation(activePlace);
+      else setText('location', t('Local Weather'));
+      if (activeWeather) renderWeather(activeWeather);
+      setStatus(...statusParts);
+    }
+
+    function condition(code, isDay = true) {
+      if (code === 0) return isDay ? [t('Sunny'), '☀️'] : [t('Clear'), '🌙'];
+      if (code === 1) return isDay ? [t('Mostly sunny'), '🌤️'] : [t('Mostly clear'), '🌙'];
+      if (code === 2) return [t('Partly cloudy'), isDay ? '⛅' : '☁️'];
+      if (code === 3) return [t('Overcast'), '☁️'];
+      if ([45, 48].includes(code)) return [t('Fog'), '🌫️'];
+      if ([56, 57, 66, 67].includes(code)) return [t('Freezing precipitation'), '🌧️'];
+      if ([51, 53, 55].includes(code)) return [t('Drizzle'), '🌦️'];
+      if ([61, 63, 65, 80, 81, 82].includes(code)) return [t('Rain'), '🌧️'];
+      if ([71, 73, 75, 77, 85, 86].includes(code)) return [t('Snow'), '🌨️'];
+      if ([95, 96, 99].includes(code)) return [t('Thunderstorms'), '⛈️'];
+      return [t('Conditions unavailable'), ''];
+    }
+
+    async function getData(endpoint, params) {
+      const url = new URL(endpoint);
+      url.search = new URLSearchParams(params);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        return await response.json();
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    async function getLocation() {
+      if (!/^\d{5}$/.test(zip)) throw new Error('invalid ZIP');
+      if (predefinedLocations[zip]) return predefinedLocations[zip];
+      const places = await getData('https://geocoding-api.open-meteo.com/v1/search', {
+        name: zip, count: 1, countryCode: 'US'
+      });
+      if (!places.results?.length) throw new Error('unknown ZIP');
+      return places.results[0];
+    }
+
+    function showLocation(place) {
+      activePlace = place;
+      const isChinese = language === 'zh-CN';
+      const name = isChinese ? place.nameZh ?? place.name : place.name;
+      const state = isChinese ? place.adminZh ?? place.admin1 : place.admin1;
+      setText('location', [name, state].filter(Boolean).join(isChinese ? '，' : ', '));
+      const url = new URL('https://forecast.weather.gov/MapClick.php');
+      url.search = new URLSearchParams({ lat: place.latitude, lon: place.longitude });
+      element('forecast-link').href = url.href;
+    }
+
+    const plots = [
+      { id: 'temp-plot', field: 'temperature', color: '#ffac79' },
+      { id: 'precip-plot', field: 'precipitation', color: '#79baff', bars: true },
+      { id: 'wind-plot', field: 'wind', color: '#7cdbc0', fromZero: true }
+    ];
+    let plottedHours = [];
+    let forecastTimezone = 'UTC';
+
+    function drawPlot({ id, field, color, bars, fromZero }) {
+      const canvas = element(id);
+      const { width, height } = canvas.getBoundingClientRect();
+      if (!width || !height) return;
+      const scale = window.devicePixelRatio || 1;
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.scale(scale, scale);
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.fillStyle = '#b0bac4';
+      const values = plottedHours.map(hour => hour[field]);
+      const available = values.filter(Number.isFinite);
+      if (!available.length) {
+        ctx.fillText(t('Forecast unavailable'), 12, height / 2);
+        return;
+      }
+
+      const left = 32;
+      const right = width - 12;
+      const top = 10;
+      const bottom = height - 33;
+      const slot = (right - left) / values.length;
+      const x = index => left + (index + 0.5) * slot;
+      const low = fromZero ? 0 : Math.min(...available);
+      const high = Math.max(...available);
+      const step = bars ? 25 : Math.max(1, Math.ceil((high - low) / 4));
+      const min = bars ? 0 : Math.floor(low / step) * step;
+      const max = bars ? 100 : Math.max(min + step * 4, Math.ceil(high / step) * step);
+      const y = value => bottom - (value - min) / (max - min) * (bottom - top);
+
+      ctx.strokeStyle = '#39434d';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let tick = min; tick <= max; tick += step) {
+        const level = y(tick);
+        ctx.beginPath();
+        ctx.moveTo(left, level);
+        ctx.lineTo(right, level);
+        ctx.stroke();
+        ctx.fillText(String(tick), left - 6, level);
+      }
+
+      const dayLabel = format({ weekday: 'short', timeZone: forecastTimezone });
+      const hourLabel = format({ hour: 'numeric', minute: '2-digit', timeZone: forecastTimezone });
+      const labelStep = width < 400 ? 8 : 6;
+      for (let index = 0; index < values.length; index += labelStep) {
+        const instant = plottedHours[index].instant;
+        ctx.textAlign = index === 0 ? 'left' : 'center';
+        ctx.fillText(hourLabel.format(instant), x(index), bottom + 11);
+        ctx.fillText(dayLabel.format(instant), x(index), bottom + 24);
+      }
+
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2;
+      values.forEach((value, index) => {
+        if (!Number.isFinite(value)) return;
+        const level = y(value);
+        if (bars) {
+          const bar = slot * 0.66;
+          ctx.fillRect(x(index) - bar / 2, level, bar, bottom - level);
+          return;
+        }
+        if (index > 0 && Number.isFinite(values[index - 1])) {
+          ctx.beginPath();
+          ctx.moveTo(x(index - 1), y(values[index - 1]));
+          ctx.lineTo(x(index), level);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(x(index), level, 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function drawHourlyPlots() {
+      plots.forEach(drawPlot);
+    }
+
+    function renderHourly(hourly, timezone, offsetSeconds) {
+      const formatHour = format({
+        weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: timezone
+      });
+      const now = Date.now();
+      const rows = [];
+      forecastTimezone = timezone;
+      plottedHours = [];
+      for (const [index, localHour] of hourly.time.entries()) {
+        // The API uses one UTC offset throughout the ISO 8601 response.
+        const instant = Date.parse(localHour + 'Z') - offsetSeconds * 1000;
+        if (instant <= now) continue;
+        const [description, icon] = condition(hourly.weather_code[index], hourly.is_day[index] === 1);
+        const row = document.createElement('tr');
+        const hour = document.createElement('th');
+        hour.scope = 'row';
+        const time = document.createElement('time');
+        time.dateTime = new Date(instant).toISOString();
+        time.textContent = formatHour.format(instant);
+        hour.append(time);
+        const weather = document.createElement('td');
+        const symbol = document.createElement('span');
+        symbol.className = 'weather-emoji';
+        symbol.setAttribute('aria-hidden', 'true');
+        symbol.textContent = icon;
+        weather.append(symbol, description);
+        row.append(hour, weather);
+        const readingAtHour = {
+          instant,
+          temperature: hourly.temperature_2m[index],
+          precipitation: hourly.precipitation_probability?.[index],
+          wind: hourly.wind_speed_10m?.[index]
+        };
+        plottedHours.push(readingAtHour);
+        const readings = [
+          temperature(readingAtHour.temperature),
+          measure(readingAtHour.precipitation, '%'),
+          measure(readingAtHour.wind, t(' mph'))
+        ];
+        for (const reading of readings) {
+          const cell = document.createElement('td');
+          cell.className = 'numeric';
+          cell.textContent = reading;
+          row.append(cell);
+        }
+        rows.push(row);
+        if (rows.length === 24) break;
+      }
+      element('hourly-forecast').replaceChildren(...rows);
+    }
+
+    function renderWeather({ current, hourly, daily, timezone, utc_offset_seconds, timezone_abbreviation }) {
+      const [description, icon] = condition(current.weather_code, current.is_day === 1);
+      const weekday = format({ weekday: 'short', timeZone: 'UTC' });
+      const rows = daily.time.map((date, index) => {
+        const [outlook, emoji] = condition(daily.weather_code[index]);
+        const row = document.createElement('li');
+        const day = document.createElement('strong');
+        day.textContent = index === 0 ? t('Today') : weekday.format(new Date(date));
+        const summary = document.createElement('span');
+        summary.className = 'daily-condition';
+        const symbol = document.createElement('span');
+        symbol.className = 'weather-emoji';
+        symbol.setAttribute('aria-hidden', 'true');
+        symbol.textContent = emoji;
+        const label = document.createElement('span');
+        label.textContent = outlook;
+        summary.append(symbol, label);
+        const range = document.createElement('span');
+        range.className = 'range';
+        const high = temperature(daily.temperature_2m_max[index]);
+        const low = temperature(daily.temperature_2m_min[index]);
+        range.setAttribute('aria-label', t('High ') + high + t(', low ') + low);
+        const lowValue = document.createElement('span');
+        lowValue.className = 'low';
+        lowValue.textContent = low;
+        range.append(high + ' / ', lowValue);
+        row.append(day, summary, range);
+        return row;
+      });
+
+      renderHourly(hourly, timezone, utc_offset_seconds);
+      setText('temperature', temperature(current.temperature_2m));
+      setText('symbol', icon);
+      setText('condition', description);
+      // Open-Meteo already returns the location's wall-clock time.
+      const localTime = format({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+      const timestamp = localTime.format(new Date(current.time + 'Z'));
+      setText('updated', t('As of ') + [timestamp, timezone_abbreviation].filter(Boolean).join(' '));
+      setText('feels', temperature(current.apparent_temperature));
+      setText('humidity', measure(current.relative_humidity_2m, '%'));
+      setText('wind', measure(current.wind_speed_10m, t(' mph')));
+      element('forecast').replaceChildren(...rows);
+      element('weather').hidden = false;
+      drawHourlyPlots();
+    }
+
+    async function loadWeather() {
+      element('refresh').disabled = true;
+      element('zip-submit').disabled = true;
+      element('fallback').hidden = true;
+      setStatus('Loading weather…');
+
+      try {
+        const place = await getLocation();
+        showLocation(place);
+        const weather = await getData('https://api.open-meteo.com/v1/forecast', {
+          latitude: place.latitude,
+          longitude: place.longitude,
+          current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',
+          hourly: 'temperature_2m,weather_code,is_day,precipitation_probability,wind_speed_10m',
+          daily: 'weather_code,temperature_2m_max,temperature_2m_min',
+          timezone: 'auto',
+          temperature_unit: 'celsius',
+          wind_speed_unit: 'mph',
+          forecast_days: 5
+        });
+        renderWeather(weather);
+        activeWeather = weather;
+        setStatus();
+      } catch (error) {
+        const messages = {
+          'invalid ZIP': ['Enter a five-digit U.S. ZIP code.'],
+          'unknown ZIP': ['No location found for ZIP ', zip, '.']
+        };
+        if (messages[error.message]) {
+          setStatus(...messages[error.message]);
+        } else {
+          const detail = /^HTTP \d{3}$/.test(error.message) ? ' (' + error.message + ')' : '';
+          const message = 'This page could not load live weather from Open-Meteo';
+          const help = element('weather').hidden
+            ? (location.protocol === 'file:' ? ' Try Refresh.' : ' If you’re in a preview, download the file and open it in your browser.')
+            : ' The previous forecast is still displayed.';
+          setStatus(message, detail, '.', help);
+          element('fallback').hidden = false;
+        }
+      } finally {
+        element('refresh').disabled = false;
+        element('zip-submit').disabled = false;
+      }
+    }
+
+    applyLanguage();
+    element('zip-input').value = zip;
+    element('language').addEventListener('change', event => {
+      language = event.target.value;
+      try {
+        localStorage.setItem('weather-language', language);
+      } catch {
+        // The language still applies for this session.
+      }
+      applyLanguage();
+    });
+    element('refresh').addEventListener('click', loadWeather);
+    element('zip-form').addEventListener('submit', event => {
+      event.preventDefault();
+      if (element('zip-submit').disabled) return;
+      const requestedZip = element('zip-input').value;
+      if (!/^[0-9]{5}$/.test(requestedZip)) {
+        setStatus('Enter a five-digit U.S. ZIP code.');
+        element('zip-input').focus();
+        return;
+      }
+      if (requestedZip !== zip) {
+        zip = requestedZip;
+        activePlace = undefined;
+        activeWeather = undefined;
+        setText('zip', t('ZIP ') + zip);
+        setText('location', t('Local Weather'));
+        element('forecast-link').href = 'https://forecast.weather.gov/';
+        element('weather').hidden = true;
+        try {
+          localStorage.setItem('weather-zip', zip);
+        } catch {
+          // The selected ZIP still applies until the page is closed.
+        }
+      }
+      loadWeather();
+    });
+    new ResizeObserver(drawHourlyPlots).observe(element('hourly-plots'));
+    loadWeather();
+  </script>
+</body>
+</html>
