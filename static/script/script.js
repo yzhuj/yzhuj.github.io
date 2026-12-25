@@ -14,7 +14,7 @@ function setUpNav() {
 	if (link) {link.id = 'active';}
 	var topName = document.getElementById("top-name");
 	if (topName && pageName != "about") {
-		topName.innerHTML = "<span style='font-weight: bold;'>Yi J.</span> Zhu";
+		topName.textContent = "Yi J. Zhu";
 	}
 }
 if (document.readyState == "loading") {

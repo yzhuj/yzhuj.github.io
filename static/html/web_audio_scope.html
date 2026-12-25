@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="author" content="Yi Zhu" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="apple-touch-icon" sizes="180x180" href="../favicon/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="../favicon/favicon-32x32.png" />
   <link rel="icon" type="image/png" sizes="16x16" href="../favicon/favicon-16x16.png" />
@@ -11,7 +11,7 @@
   <link rel="shortcut icon" href="../favicon/favicon.ico" />
   <meta name="msapplication-TileColor" content="#da532c" />
   <meta name="msapplication-config" content="../favicon/browserconfig.xml" />
-  <meta name="theme-color" content="#101419" />
+  <meta name="theme-color" content="#ffffff" />
   <title>Web Oscilloscope & Spectrum Analyzer</title>
 
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-VG7EVEDVWY"></script>
@@ -23,301 +23,297 @@
     gtag("js", new Date());
     gtag("config", "G-VG7EVEDVWY");
   </script>
-  
   <style>
     :root {
-      color-scheme: dark;
-      --bg: #101419;
-      --panel: #171d24;
-      --line: #2a3540;
-      --text: #ffffff;
-      --muted: #ffffff;
+      color-scheme: light;
+      --paper: #fff;
+      --ink: #000;
       --trace: #70f5a4;
-      --canvas-bg: #000000;
-      --grid: #2a2a2a;
-      --grid-axis: #3a3a3a;
     }
 
     * { box-sizing: border-box; }
-
+    [hidden] { display: none !important; }
     body {
       margin: 0;
-      min-height: 100vh;
-      background: radial-gradient(circle at 50% -20%, #25313d, var(--bg) 55%);
-      color: var(--text);
-      font: 14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Roboto, sans-serif;
+      font-size: clamp(0.875rem, 0.8rem + 0.3vw, 1rem);
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
     }
-
-    .wrap {
-      width: min(1180px, 100%);
+    header { border-bottom: 1px solid var(--ink); }
+    nav, main {
+      width: min(1020px, 100% - 60px);
       margin: auto;
-      padding: 24px;
     }
-
-    .tabs {
-      display: flex;
-      border: 1px solid var(--line);
-      border-bottom: none;
-      border-radius: 12px 12px 0 0;
-      overflow: hidden;
-      background: var(--panel);
-    }
-
-    .tab {
-      flex: 1;
-      border: none;
-      border-radius: 0;
-      border-right: 1px solid var(--line);
-      background: transparent;
-      color: #ffffff;
-      padding: 12px 16px;
-      font: 600 12px/1.4 inherit;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      cursor: pointer;
-      opacity: 0.55;
-    }
-
-    .tab:last-child { border-right: none; }
-    .tab:hover { opacity: 0.85; }
-    .tab.active {
-      color: #ffffff;
-      background: #000;
-      opacity: 1;
-    }
-
-    .scope {
-      overflow: hidden;
-      border: 1px solid var(--line);
-      border-radius: 0 0 12px 12px;
-      background: #000;
-      box-shadow: 0 14px 42px #0006;
-    }
-
-    canvas {
-      display: block;
-      width: 100%;
-      height: auto;
-      aspect-ratio: 16 / 8;
-    }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px 18px;
-      padding: 14px;
-      border-top: 1px solid var(--line);
-      background: var(--panel);
-      align-items: end;
-    }
-
-    .control {
-      display: grid;
-      gap: 4px;
-      min-width: 105px;
-    }
-
-    .stepper-control { min-width: 108px; }
-
-    .stepper {
+    .tabs, .actions, .stepper, .options {
       display: flex;
       align-items: center;
-      gap: 8px;
     }
-
-    .stepper-btns {
-      display: flex;
-      gap: 2px;
-    }
-
-    .stepper-btn {
-      width: 28px;
-      height: 28px;
-      padding: 0;
-      border-radius: 6px;
-      font-size: 16px;
-      line-height: 1;
-      flex: 0 0 auto;
-    }
-
-    .stepper-value {
-      min-width: 3.6em;
-      text-align: left;
-      color: #ffffff;
-      font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
-    }
-
-    .panel-hidden { display: none !important; }
-    .display-contents { display: contents; }
-
-    label,
-    .readout-label {
-      color: #ffffff;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-
-    select,
-    button {
-      color: #ffffff;
-      background: #222b34;
-      border: 1px solid #3b4955;
-      border-radius: 6px;
-      padding: 8px 10px;
+    .tabs { gap: 28px; align-items: stretch; }
+    button, select {
+      border: 1px solid currentColor;
+      border-radius: 0;
+      padding: 0 9px;
+      min-height: 34px;
+      background: transparent;
+      color: inherit;
       font: inherit;
-      accent-color: #ffffff;
+      cursor: pointer;
     }
-
-    button { cursor: pointer; }
-    button:hover { border-color: #ffffff; }
-    button.active {
-      color: #ffffff;
-      background: #3a4550;
-      border-color: #ffffff;
+    button:hover:enabled:not([aria-selected="true"]), button[aria-pressed="true"] { text-decoration: underline; }
+    :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    [role="tab"] {
+      font-size: calc(1em + 0.125rem);
+      padding: 19px 0 17px;
+      border: none;
+      border-bottom: 2px solid transparent;
     }
-
-    .readouts {
+    [aria-selected="true"] { border-color: currentColor; font-weight: bold; }
+    main { padding: 18px 0 32px; }
+    .control > span, .control > label, dt, h2 { font-weight: bold; }
+    .instrument-footer {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    #status { margin-left: auto; text-align: right; }
+    .plot { position: relative; }
+    #scope { position: absolute; inset: 0; }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 2.15; }
+    /* Live ring buffer strip (disabled)
+    #buffer-map {
+      --stored: #999;
+      --sweep: #00864a;
+      margin-top: 8px;
+    }
+    .buffer-key {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px clamp(10px, 2vw, 22px);
+    }
+    .buffer-key strong { margin-right: auto; }
+    .buffer-key span { display: flex; align-items: center; gap: 5px; }
+    .buffer-key span::before { content: ""; width: 12px; height: 9px; }
+    .buffer-key .stored::before, #buffer-stored { background: var(--stored); }
+    .buffer-key .sweep::before, .buffer-sweep { background: var(--sweep); }
+    .buffer-key .write::before, #buffer-write::before {
+      content: "";
+      width: 0;
+      height: 0;
+      border: 5px solid transparent;
+      border-top: 7px solid var(--ink);
+      border-bottom: 0;
+    }
+    .buffer-scale {
       display: grid;
-      grid-template-columns: repeat(4, minmax(120px, 1fr));
-      gap: 1px;
-      border-top: 1px solid var(--line);
-      background: var(--line);
+      grid-template-columns: var(--plot-left) 1fr var(--plot-right);
+      align-items: center;
+      margin-top: 6px;
+    }
+    .buffer-scale > :first-child { text-align: right; padding-right: 9px; }
+    .buffer-scale > :last-child { padding-left: 6px; }
+    .buffer-track { position: relative; height: 12px; background: #eee; }
+    .buffer-track > span { position: absolute; inset: 0 auto 0 0; }
+    #buffer-write { width: 1px; background: var(--ink); }
+    #buffer-write::before { position: absolute; top: -7px; left: -4.5px; }
+    */
+    .toolbar {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      align-items: end;
+      padding: 16px 0 20px;
+      gap: 14px 4%;
+    }
+    .toolbar:has(#scope-controls[hidden]) {
+      grid-template-columns: 1.65fr repeat(3, minmax(0, 1fr));
+      column-gap: 3%;
+    }
+    .toolbar :is(button, select) { min-height: 40px; padding: 0 7px; }
+    .controls { display: contents; }
+    .control { display: grid; gap: 4px; min-width: 0; }
+    .options button, .actions button { flex: 1 0 auto; }
+    .options button + button, .stepper button + button { border-left: 0; }
+    .options button[aria-pressed="true"] {
+      font-weight: bold;
+      text-decoration: none;
+      border-bottom-width: 4px;
+      padding-top: 3px;
+    }
+    .actions { gap: 8px; }
+    .stepper button { width: 40px; padding: 0; }
+    button:disabled { border-style: dotted; cursor: default; }
+    output { flex: 1; white-space: nowrap; }
+    select { width: 100%; min-width: 0; }
+    .rate-info { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+    .rate-info dd { margin: 0; }
+    .readouts {
+      margin: 0;
+      border-top: 1px solid var(--ink);
+      padding: 16px 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    dd { margin: 4px 0 0; }
+    .lesson {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      align-items: center;
+      gap: 24px 5%;
+      padding: 32px 0;
+    }
+    .lesson:first-child { padding-top: 12px; }
+    #help > section + section { border-top: 1px solid; }
+    h2 { font-size: inherit; line-height: 1.25; margin: 0 0 16px; }
+    p { margin: 0 0 14px; }
+    p:last-child, figure { margin: 0; }
+    figure { text-align: center; }
+    figure svg { display: block; width: 100%; max-width: 440px; margin: auto; }
+    figure path, figure circle { fill: none; stroke: currentColor; stroke-width: 1.3; }
+    figure .wave { stroke-width: 2.6; stroke-linejoin: round; }
+    figure .dashed { stroke-dasharray: 4 4; }
+    figure .dot { fill: currentColor; }
+    figure .choice { display: flex; justify-content: center; gap: 10px; margin: 14px 0 10px; }
+    figure button { padding: 0 14px; }
+    figure [aria-pressed="true"] { border-width: 2px; text-decoration: none; font-weight: bold; }
+    /* Announce the result of each example without a visible caption. */
+    figcaption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    #ring-table, #ring-view { max-width: 330px; }
+    #ring-table {
+      width: 100%;
+      margin: 0 auto 16px;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+    #ring-table td { height: 40px; border: 1px solid; padding: 0; }
+    #ring-view g circle { fill: var(--paper); }
+    #ring-table [aria-current="true"], #ring-view .newest { font-weight: bold; }
+    #ring-table [aria-current="true"] { background: var(--trace); }
+    #ring-view .newest circle { fill: var(--trace); }
+    #edge-view .selection { fill: var(--trace); fill-opacity: 0.45; }
+    #edge-view .guides { stroke: #666; stroke-dasharray: 4 4; }
+    #edge-view text { font-size: 18px; font-weight: bold; }
+    #edge-modes { gap: 0; }
+    #edge-modes button { padding: 0 clamp(7px, 2vw, 14px); }
+    #edge-modes button + button { border-left: 0; }
+    #edge-modes [aria-pressed="true"] {
+      border: 1px solid var(--ink);
+      background: var(--ink);
+      color: var(--paper);
+    }
+    @media (max-width: 800px) {
+      .lesson { grid-template-columns: 1fr; }
+      #help { max-width: 64ch; margin: auto; }
     }
 
-    .readout {
-      padding: 12px 14px;
-      background: var(--panel);
+    @media (max-width: 1059px) {
+      nav, main { width: calc(100% - 32px); }
+      .tabs { gap: 16px; }
+      .toolbar { column-gap: 3%; }
+      canvas { aspect-ratio: 1.85; }
     }
-
-    .readout-value {
-      margin-top: 3px;
-      color: #ffffff;
-      font: 600 18px ui-monospace, SFMono-Regular, Menlo, monospace;
+    @media (max-width: 939px) {
+      .toolbar:has(#scope-controls[hidden]) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .toolbar:has(#scope-controls[hidden]) :is(.option-control, .actions) { grid-column: 1 / -1; }
     }
-
-    @media (max-width: 700px) {
-      .wrap { padding: 13px; }
-      .readouts { grid-template-columns: repeat(2, 1fr); }
-      canvas { aspect-ratio: 1.25; }
+    @media (max-width: 799px) {
+      .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .option-control { grid-column: 1 / -1; }
+      .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .tabs { gap: clamp(8px, 3vw, 16px); }
+      [role="tab"] { padding: 12px 0; }
+      canvas { aspect-ratio: 1.18; }
+      .toolbar { row-gap: 10px; }
+      .toolbar :is(button, select) { padding-inline: 3px; }
+      .stepper button { width: 36px; }
+      .readouts { gap: 12px; }
+    }
+    @media (max-width: 369px) {
+      nav { width: calc(100% - 20px); }
+      .tabs { gap: 8px; }
+      /* Live ring buffer strip
+      .buffer-key { column-gap: 6px; }
+      .buffer-key span { gap: 3px; }
+      .buffer-key span:not(.write)::before { width: 8px; }
+      */
+      .toolbar:has(#scope-controls[hidden]) { grid-template-columns: minmax(0, 1fr); }
+      .actions { gap: 4px; }
+      .stepper button { width: 30px; }
     }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <h1 class="sr-only">Web Oscilloscope and Spectrum Analyzer</h1>
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab active" id="tab-scope" role="tab" aria-selected="true">Oscilloscope</button>
-      <button type="button" class="tab" id="tab-spectrum" role="tab" aria-selected="false">Spectrum Analyzer</button>
-    </div>
+  <header>
+    <nav aria-label="Audio tools">
+      <div class="tabs" role="tablist" aria-label="View">
+        <button id="tab-scope" role="tab" aria-controls="instrument" aria-selected="true">oscilloscope</button>
+        <button id="tab-spectrum" role="tab" aria-controls="instrument" aria-selected="false" tabindex="-1">spectrum analyzer</button>
+        <button id="tab-help" role="tab" aria-controls="help" aria-selected="false" tabindex="-1">how it works</button>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <section id="instrument" role="tabpanel" aria-labelledby="tab-scope">
+      <div class="plot">
+        <canvas id="grid" aria-hidden="true"></canvas>
+        <canvas id="scope" aria-label="Signal amplitude versus time"></canvas>
+      </div>
 
-    <section class="scope">
-      <canvas id="scope" width="2400" height="1200"></canvas>
+      <!-- Live ring buffer strip (disabled)
+      <div id="buffer-map">
+        <div class="buffer-key">
+          <strong>Ring buffer</strong>
+          <span class="stored">Stored</span>
+          <span class="sweep">Sweep</span>
+          <span class="write">Next write</span>
+        </div>
+        <div class="buffer-scale">
+          <span>0 s</span>
+          <div class="buffer-track" role="img" id="buffer-track">
+            <span id="buffer-stored"></span>
+            <span id="buffer-first" class="buffer-sweep"></span>
+            <span id="buffer-wrap" class="buffer-sweep"></span>
+            <span id="buffer-write"></span>
+          </div>
+          <span id="buffer-duration"></span>
+        </div>
+      </div>
+      -->
 
       <div class="toolbar">
-        <div class="control">
-          <label for="input">Input</label>
-          <select id="input">
-            <option value="sine">Sine wave</option>
-            <option value="triangle">Triangle wave</option>
-            <option value="microphone">Microphone</option>
-          </select>
+        <div class="control option-control">
+          <span id="input-label">Input</span>
+          <div class="options" id="input" role="group" aria-labelledby="input-label">
+            <button value="sine">Sine</button>
+            <button value="triangle">Triangle</button>
+            <button value="microphone">Microphone</button>
+          </div>
         </div>
 
-        <div id="scope-controls" class="display-contents">
-          <div class="control stepper-control">
-            <label>Time / div</label>
-            <div class="stepper">
-              <output class="stepper-value" id="timeValue">1 ms</output>
-              <div class="stepper-btns">
-                <button type="button" class="stepper-btn" id="timeDown" aria-label="Decrease time per division">−</button>
-                <button type="button" class="stepper-btn" id="timeUp" aria-label="Increase time per division">+</button>
-              </div>
-            </div>
-            <select id="time" class="sr-only" tabindex="-1" aria-hidden="true">
-              <option value="0.0001">100 µs</option>
-              <option value="0.001" selected>1 ms</option>
-              <option value="0.01">10 ms</option>
-              <option value="0.1">100 ms</option>
-              <option value="0.25">250 ms</option>
-            </select>
-          </div>
-
-          <div class="control stepper-control">
-            <label>Volts / div</label>
-            <div class="stepper">
-              <output class="stepper-value" id="voltsValue">1 V</output>
-              <div class="stepper-btns">
-                <button type="button" class="stepper-btn" id="voltsDown" aria-label="Decrease volts per division">−</button>
-                <button type="button" class="stepper-btn" id="voltsUp" aria-label="Increase volts per division">+</button>
-              </div>
-            </div>
-            <select id="volts" class="sr-only" tabindex="-1" aria-hidden="true">
-              <option value="0.01">10 mV</option>
-              <option value="0.1">100 mV</option>
-              <option value="0.25">250 mV</option>
-              <option value="0.5">500 mV</option>
-              <option value="1" selected>1 V</option>
-              <option value="2">2 V</option>
-            </select>
-          </div>
-
-          <div class="control stepper-control">
-            <label>Trigger Level</label>
-            <div class="stepper">
-              <output class="stepper-value" id="triggerValue">0.0 V</output>
-              <div class="stepper-btns">
-                <button type="button" class="stepper-btn" id="triggerDown" aria-label="Decrease trigger level">−</button>
-                <button type="button" class="stepper-btn" id="triggerUp" aria-label="Increase trigger level">+</button>
-              </div>
+        <div id="scope-controls" class="controls">
+          <div id="time" class="control"></div>
+          <div id="volts" class="control"></div>
+          <div class="control option-control">
+            <span id="trigger-label">Trigger</span>
+            <div class="options" id="triggerMode" role="group" aria-labelledby="trigger-label">
+              <button value="none">Untriggered</button>
+              <button value="rising">Rising</button>
+              <button value="falling">Falling</button>
             </div>
           </div>
-
-          <div class="control">
-            <label for="triggerMode">Trigger</label>
-            <select id="triggerMode">
-              <option value="none">Untriggered</option>
-              <option value="rising" selected>Rising</option>
-              <option value="falling">Falling</option>
-            </select>
-          </div>
-
-          <button id="single" type="button">Single</button>
+          <div id="trigger" class="control"></div>
         </div>
 
-        <div id="spectrum-controls" class="display-contents panel-hidden">
-          <div class="control stepper-control">
-            <label>Window length</label>
-            <div class="stepper">
-              <output class="stepper-value" id="fftWindowValue">200 ms</output>
-              <div class="stepper-btns">
-                <button type="button" class="stepper-btn" id="fftWindowDown" aria-label="Decrease FFT window length">−</button>
-                <button type="button" class="stepper-btn" id="fftWindowUp" aria-label="Increase FFT window length">+</button>
-              </div>
-            </div>
-            <select id="fftWindow" class="sr-only" tabindex="-1" aria-hidden="true">
-              <option value="0.01">10 ms</option>
-              <option value="0.02">20 ms</option>
-              <option value="0.05">50 ms</option>
-              <option value="0.1">100 ms</option>
-              <option value="0.2" selected>200 ms</option>
-              <option value="0.5">500 ms</option>
-              <option value="1">1 s</option>
-              <option value="2">2 s</option>
-            </select>
-          </div>
+        <div id="spectrum-controls" class="controls" hidden>
+          <div id="fftWindow" class="control"></div>
           <div class="control">
             <label for="windowType">Window</label>
             <select id="windowType">
@@ -329,1117 +325,464 @@
               <option value="flattop">Flat-top</option>
             </select>
           </div>
-          <div class="control stepper-control">
-            <label>Freq span</label>
-            <div class="stepper">
-              <output class="stepper-value" id="spanValue">5 kHz</output>
-              <div class="stepper-btns">
-                <button type="button" class="stepper-btn" id="spanDown" aria-label="Decrease frequency span">−</button>
-                <button type="button" class="stepper-btn" id="spanUp" aria-label="Increase frequency span">+</button>
-              </div>
-            </div>
-            <select id="span" class="sr-only" tabindex="-1" aria-hidden="true">
-              <option value="1000">1 kHz</option>
-              <option value="5000" selected>5 kHz</option>
-              <option value="10000">10 kHz</option>
-              <option value="20000">20 kHz</option>
-            </select>
-          </div>
-          <div class="control stepper-control">
-            <label>dB / div</label>
-            <div class="stepper">
-              <output class="stepper-value" id="dbDivValue">15 dB</output>
-              <div class="stepper-btns">
-                <button type="button" class="stepper-btn" id="dbDivDown" aria-label="Decrease dB per division">−</button>
-                <button type="button" class="stepper-btn" id="dbDivUp" aria-label="Increase dB per division">+</button>
-              </div>
-            </div>
-            <select id="dbDiv" class="sr-only" tabindex="-1" aria-hidden="true">
-              <option value="5">5 dB</option>
-              <option value="10">10 dB</option>
-              <option value="15" selected>15 dB</option>
-              <option value="20">20 dB</option>
-            </select>
-          </div>
-          <div class="control stepper-control">
-            <label>Ref level</label>
-            <div class="stepper">
-              <output class="stepper-value" id="refLevelValue">0 dBFS</output>
-              <div class="stepper-btns">
-                <button type="button" class="stepper-btn" id="refLevelDown" aria-label="Decrease reference level">−</button>
-                <button type="button" class="stepper-btn" id="refLevelUp" aria-label="Increase reference level">+</button>
-              </div>
-            </div>
-            <select id="refLevel" class="sr-only" tabindex="-1" aria-hidden="true">
-              <option value="-40">−40 dBFS</option>
-              <option value="-20">−20 dBFS</option>
-              <option value="-10">−10 dBFS</option>
-              <option value="0" selected>0 dBFS</option>
-            </select>
-          </div>
-          <div class="control stepper-control">
-            <label>Averages</label>
-            <div class="stepper">
-              <output class="stepper-value" id="averagesValue">1</output>
-              <div class="stepper-btns">
-                <button type="button" class="stepper-btn" id="averagesDown" aria-label="Decrease number of averages">−</button>
-                <button type="button" class="stepper-btn" id="averagesUp" aria-label="Increase number of averages">+</button>
-              </div>
-            </div>
-            <select id="averages" class="sr-only" tabindex="-1" aria-hidden="true">
-              <option value="1" selected>1</option>
-              <option value="2">2</option>
-              <option value="4">4</option>
-              <option value="8">8</option>
-              <option value="16">16</option>
-              <option value="32">32</option>
-              <option value="64">64</option>
-            </select>
-          </div>
+          <div id="span" class="control"></div>
+          <div id="dbDiv" class="control"></div>
+          <div id="refLevel" class="control"></div>
+          <div id="averages" class="control"></div>
         </div>
 
-        <button id="pause" type="button">Pause</button>
-      </div>
-
-      <div class="readouts" id="readouts-scope">
-        <div class="readout">
-          <div class="readout-label">Frequency</div>
-          <div class="readout-value" id="measureFrequency">—</div>
-        </div>
-        <div class="readout">
-          <div class="readout-label">Peak-to-peak</div>
-          <div class="readout-value" id="measureVpp">—</div>
-        </div>
-        <div class="readout">
-          <div class="readout-label">RMS</div>
-          <div class="readout-value" id="measureRms">—</div>
-        </div>
-        <div class="readout">
-          <div class="readout-label">Sample rate</div>
-          <div class="readout-value" id="measureRate">—</div>
+        <div class="actions">
+          <button id="single" aria-pressed="false">Single</button>
+          <button id="pause">Pause</button>
         </div>
       </div>
 
-      <div class="readouts panel-hidden" id="readouts-spectrum">
-        <div class="readout">
-          <div class="readout-label">Peak frequency</div>
-          <div class="readout-value" id="measurePeakFreq">—</div>
-        </div>
-        <div class="readout">
-          <div class="readout-label">Peak level</div>
-          <div class="readout-value" id="measurePeakDb">—</div>
-        </div>
-        <div class="readout">
-          <div class="readout-label">Freq bin</div>
-          <div class="readout-value" id="measureFreqBin">—</div>
-        </div>
-        <div class="readout">
-          <div class="readout-label">Sample rate</div>
-          <div class="readout-value" id="measureSpecRate">—</div>
-        </div>
+      <dl class="readouts" id="readouts-spectrum" hidden>
+        <div><dt>Peak frequency</dt><dd id="measurePeakFreq">—</dd></div>
+        <div><dt>Peak level</dt><dd id="measurePeakDb">—</dd></div>
+        <div><dt>Bin spacing</dt><dd id="measureFreqBin">—</dd></div>
+        <div><dt>Sample rate</dt><dd id="measureSpecRate">—</dd></div>
+      </dl>
+      <div class="instrument-footer">
+        <dl class="rate-info" id="readouts-scope">
+          <dt>Sample rate</dt>
+          <dd id="measureRate">—</dd>
+        </dl>
+        <span id="status" role="status"></span>
       </div>
     </section>
+
+    <article id="help" role="tabpanel" aria-labelledby="tab-help" tabindex="0" hidden>
+      <section class="lesson">
+        <div>
+          <h2>Recording Audio Samples</h2>
+          <p>Sound travels through the air as rapid changes in pressure. A
+            microphone convertes these changes into electrical signals, and the computer measures the
+            microphone’s signal thousands of times per second. The value of
+            each measurement is called an audio sample. At a common sample
+            rate of 48 kHz, the computer records 48,000 samples per second (48 kHz), which means a sample every 20.8 microseconds.</p>
+          <p>As samples arrive from the microphone, the oscilloscope stores
+            them in a buffer, an area of memory set aside for temporary
+            storage. Imagine the buffer as a table with a single row of
+            empty cells. Each cell is a slot that holds one audio sample.
+            The oscilloscope fills the cells from left to right.</p>
+          <p>What happens when the row is full? The oscilloscope returns to
+            the first cell and writes the next sample over the oldest one.
+            It continues across the row, replacing the oldest sample each
+            time. Because the last cell leads back to the first, we call
+            this a ring buffer. At 48 kHz, the oscilloscope can keep the
+            most recent six seconds of audio by reusing the same 288,000
+            slots. Click “Add sample” to see how the ring buffer works.</p>
+        </div>
+        <figure>
+          <table id="ring-table" aria-label="Eight buffer slots in storage order">
+            <tbody><tr id="ring-row"></tr></tbody>
+          </table>
+          <svg id="ring-view" viewBox="0 0 300 270" role="img" aria-label="Eight sample slots in clockwise order. The arrow points to the slot for the next sample."></svg>
+          <div class="choice">
+            <button id="add-sample">Add sample</button>
+            <button id="reset-ring">Reset</button>
+          </div>
+          <figcaption id="ring-note" aria-live="polite"></figcaption>
+        </figure>
+      </section>
+
+      <section class="lesson">
+        <div>
+          <h2>Triggering: Measuring a Periodic Waveform</h2>
+          <p>In Untriggered mode, the oscilloscope draws the most recent
+            audio samples it can fit on the screen. Suppose the waveform is
+            periodic (i.e., the same shape repeats over and over again).
+            Each time the oscilloscope redraws the waveform, it can start
+            at a different point in the cycle. If this happens quickly, the
+            signal appears to jump around on the screen, making it difficult
+            to see the actual shape of the waveform.</p>
+          <p>A trigger tells the oscilloscope to start drawing the signal
+            only when a particular condition is met. For a rising trigger,
+            the signal must cross the trigger level (the white horizontal
+            line on the scope) from below. A falling trigger works the same
+            way, except the signal must cross the trigger level from above.</p>
+          <p>After drawing a frame, the oscilloscope waits for the next
+            trigger before drawing another one. As a result, the oscilloscope
+            may plot fewer frames overall. However, since each frame starts
+            at the same level and in the same direction, the periodic signal
+            appears to stand still. In Single mode, the oscilloscope waits
+            for one trigger, draws a single frame, and then pauses.</p>
+          <p>In the example, the display shows just the portion of the buffer
+            highlighted in green. Select Untriggered and click “Next&nbsp;frame”
+            a few times. Now try the same thing with Rising or Falling.
+            Notice how the highlighted portion moves along the buffer while
+            the waveform on the display stays still.</p>
+        </div>
+        <figure>
+          <svg id="edge-view" viewBox="0 -24 400 302" role="img" aria-label="The display shows the highlighted portion of the buffer.">
+            <text x="8" y="-5">Buffer</text>
+            <text x="8" y="143">Display</text>
+            <g id="edge-plots"></g>
+            <path d="M8 4 H392 V112 H8 Z M8 162 H392 V270 H8 Z"/>
+          </svg>
+          <div class="choice" id="edge-modes" role="group" aria-label="Trigger mode">
+            <button id="edge-mode" value="none">Untriggered</button>
+            <button id="edge-up" value="rising">Rising</button>
+            <button id="edge-down" value="falling">Falling</button>
+          </div>
+          <div class="choice">
+            <button id="edge-next">Next frame <span aria-hidden="true">→</span></button>
+          </div>
+          <figcaption id="edge-note" aria-live="polite"></figcaption>
+        </figure>
+      </section>
+
+      <section class="lesson">
+        <div>
+          <h2>Using the Oscilloscope</h2>
+          <p>The oscilloscope plots the voltage of each audio sample as a
+            function of time. Use the Time/div buttons to set the time
+            per horizontal division (“div”) and the Volts/div buttons
+            to set the voltage per vertical division.</p>
+          <p>Suppose we set Time/div to 5 ms. To find the total time
+            shown on the screen, we multiply the number of horizontal
+            divisions by 5 ms. In the example, we have four divisions,
+            so the plot spans 4 × 5 ms = 20 ms.</p>
+          <p>To zoom in on a shorter time interval, decrease Time/div.
+            To get a closer look at a signal with a small amplitude,
+            decrease Volts/div.</p>
+        </div>
+        <figure>
+          <svg id="time-view" viewBox="12 -4 366 222" role="img" text-anchor="middle" font-size="15"
+            aria-label="Voltage in millivolts versus time in milliseconds. The sine wave ranges from −100 to 100 mV over 20 ms. The bracket marks one cycle.">
+            <path d="M88 46 H360 V166 H88 Z M88 106 H360"/>
+            <path class="dashed" d="M156 46 V166 M224 46 V166 M292 46 V166 M88 76 H360 M88 136 H360"/>
+            <text transform="translate(30 106) rotate(-90)">Voltage (mV)</text>
+            <text x="224" y="210">Time (ms)</text>
+            <g font-size="14" text-anchor="end" dominant-baseline="middle">
+              <text x="79" y="46">100</text>
+              <text x="79" y="76">50</text>
+              <text x="79" y="106">0</text>
+              <text x="79" y="136">−50</text>
+              <text x="79" y="166">−100</text>
+            </g>
+            <g font-size="14">
+              <text x="88" y="186">0</text>
+              <text x="156" y="186">5</text>
+              <text x="224" y="186">10</text>
+              <text x="292" y="186">15</text>
+              <text x="360" y="186">20</text>
+            </g>
+            <g id="time-trace"></g>
+          </svg>
+          <div class="choice" role="group" aria-label="Example frequency">
+            <button id="slow-wave">75 Hz</button>
+            <button id="fast-wave">150 Hz</button>
+          </div>
+          <figcaption id="time-note" aria-live="polite"></figcaption>
+        </figure>
+      </section>
+
+      <section class="lesson">
+        <div>
+          <h2>Using the Spectrum Analyzer</h2>
+          <p>The oscilloscope shows the audio waveform in the “time domain.”
+            In other words, we plot the signal as a function of time. The
+            spectrum analyzer shows the same signal in the “frequency domain.”
+            Here, we ask how closely the waveform resembles a sine wave at
+            each frequency.</p>
+          <p>For example, a 100 Hz sine wave produces a strong peak at 100 Hz
+            and very little signal elsewhere. A 100 Hz triangle wave has the
+            same period as the sine wave but a different shape. We can form
+            the triangle wave by adding together a 100 Hz sine wave and its
+            higher odd harmonics (300 Hz, 500 Hz, etc.).</p>
+          <p>The spectrum analyzer uses an algorithm called the fast Fourier
+            transform (FFT) to compute the discrete Fourier transform of the
+            audio samples. In brief, we determine the strength of each
+            frequency component by measuring how much the waveform overlaps
+            with a sine wave and a cosine wave at that frequency.</p>
+          <p>The vertical axis of the spectrum analyzer shows the strength
+            of each component in decibels relative to full scale (dBFS).</p>
+          <p>Another subtlety is that we compute the Fourier transform over
+            a finite segment of audio (200 ms by default). A longer segment
+            gives us finer frequency resolution, making it easier to tell
+            two nearby frequencies apart. By giving less weight to samples
+            near the ends of the segment, windowing can reduce spectral
+            leakage (i.e., the spread of a tone’s energy into other
+            frequencies).</p>
+        </div>
+        <figure>
+          <svg id="tone-view" viewBox="42 17 330 244" role="img" aria-label="A waveform above its ideal spectrum, showing frequencies up to 900 Hz."></svg>
+          <div class="choice" role="group" aria-label="Example waveform">
+            <button id="pure-tone">Sine wave</button>
+            <button id="rich-tone">Triangle wave</button>
+          </div>
+          <figcaption id="tone-note" aria-live="polite"></figcaption>
+        </figure>
+      </section>
+    </article>
   </main>
 
   <script>
-    const canvas = document.querySelector("#scope");
+    "use strict";
+    const $ = id => document.getElementById(id);
+    const canvas = $("scope");
     const ctx = canvas.getContext("2d");
-    const $ = (id) => document.getElementById(id);
-
-    // --- Colors from CSS variables ------------------------------------------
-    const cssVars = getComputedStyle(document.documentElement);
-    const cssColor = (name, fallback) =>
-      cssVars.getPropertyValue(name).trim() || fallback;
-    const COLORS = {
-      canvasBg: cssColor("--canvas-bg", "#000000"),
-      grid: cssColor("--grid", "#2a2a2a"),
-      gridAxis: cssColor("--grid-axis", "#3a3a3a"),
-      text: cssColor("--text", "#ffffff"),
-      trace: cssColor("--trace", "#70f5a4"),
-      traceFill: "rgba(112, 245, 164, 0.18)",
-      border: "#555555",
-      trigger: "#ffe14a",
-      badgeBg: "rgba(0, 0, 0, 0.82)",
-    };
-
-    // --- Cached DOM ---------------------------------------------------------
-    const el = {
-      input: $("input"),
-      time: $("time"),
-      volts: $("volts"),
-      triggerMode: $("triggerMode"),
-      triggerValue: $("triggerValue"),
-      span: $("span"),
-      dbDiv: $("dbDiv"),
-      refLevel: $("refLevel"),
-      fftWindow: $("fftWindow"),
-      windowType: $("windowType"),
-      averages: $("averages"),
-      pause: $("pause"),
-      single: $("single"),
-      tabScope: $("tab-scope"),
-      tabSpectrum: $("tab-spectrum"),
-      scopeControls: $("scope-controls"),
-      spectrumControls: $("spectrum-controls"),
-      readoutsScope: $("readouts-scope"),
-      readoutsSpectrum: $("readouts-spectrum"),
-      measureFrequency: $("measureFrequency"),
-      measureVpp: $("measureVpp"),
-      measureRms: $("measureRms"),
-      measureRate: $("measureRate"),
-      measurePeakFreq: $("measurePeakFreq"),
-      measurePeakDb: $("measurePeakDb"),
-      measureFreqBin: $("measureFreqBin"),
-      measureSpecRate: $("measureSpecRate"),
-    };
-
-    // --- Constants -----------------------------------------------------------
     const H_DIVS = 10;
     const V_DIVS = 8;
-    const VERTICAL_FULL_SCALE_DIVS = 4;
-    // Longest sweep is 250 ms/div × 10 divs (2.5 s); keep headroom for trigger search.
     const RING_SECONDS = 6;
-    const DEFAULT_SAMPLE_RATE = 48000;
-    const GENERATOR_VPP = 2;
-    const GENERATOR_FREQUENCY = 1000;
-    const FFT_SIZE_MIN = 256;
-    const FFT_SIZE_MAX = 262144;
-    const WORKLET_BATCH_SAMPLES = 2048;
-    const CAPTURE_WORKLET_SOURCE = `
-class ScopeCaptureProcessor extends AudioWorkletProcessor {
-  constructor() {
-    super();
-    this._buf = new Float32Array(${WORKLET_BATCH_SAMPLES});
-    this._filled = 0;
-  }
-  process(inputs) {
-    const channel = inputs[0] && inputs[0][0];
-    if (!channel || !channel.length) return true;
-    let offset = 0;
-    while (offset < channel.length) {
-      const space = this._buf.length - this._filled;
-      const take = Math.min(space, channel.length - offset);
-      this._buf.set(channel.subarray(offset, offset + take), this._filled);
-      this._filled += take;
-      offset += take;
-      if (this._filled === this._buf.length) {
-        const copy = this._buf.slice();
-        this.port.postMessage(copy, [copy.buffer]);
-        this._filled = 0;
-      }
-    }
-    return true;
-  }
-}
-registerProcessor("scope-capture", ScopeCaptureProcessor);
-`;
-
-    // --- State ---------------------------------------------------------------
-    let viewMode = "scope"; // "scope" | "spectrum"
-    let paused = false;
-    let singleShotArmed = false;
-    let audioCtx = null;
-    let outputNode = null;
-    let captureNode = null;
-    let captureMute = null;
-    let captureGraphPromise = null;
-    let stream = null;
-    let lastFrameTime = 0;
-    let phase = 0;
-    let frozenSamples = null;
-    let frozenSpectrum = null;
-    let audioInputGeneration = 0;
-    // Sized for the default rate; resized once if the AudioContext differs.
-    let ringBuffer = new Float32Array(DEFAULT_SAMPLE_RATE * RING_SECONDS);
-    let ringWrite = 0;
-    let ringFilled = 0;
-    let spectrumAvgPower = null;
-    let spectrumAvgCount = 0;
-    let micStatusMessage = null;
-    let sampleRate = DEFAULT_SAMPLE_RATE;
-    let generatorMode = true;
-    let fullScaleVolts = 1 * VERTICAL_FULL_SCALE_DIVS;
-    let windowSampleCount = Math.max(2, Math.round(0.001 * H_DIVS * sampleRate));
-
-    // Scratch / cached buffers (resized on demand).
-    let scratchSearch = null;
-    let scratchWindow = null;
-    let scratchSpectrumTime = null;
-    let scratchMagnitudesDb = null;
-    let fftReal = null;
-    let fftImag = null;
-    let fftPower = null;
-    let fftWindowCoef = null;
-    let fftWindowNorm = 1;
-    let fftWindowCacheKey = "";
-    let fftTwiddles = null;
-    let peakYs = null;
-
-    // Offscreen grid layer.
-    const gridCanvas = document.createElement("canvas");
-    const gridCtx = gridCanvas.getContext("2d");
-    let gridCacheKey = "";
+    const GENERATOR_RATE = 48000;
+    const GENERATOR_HZ = 150;
+    const GENERATOR_PEAK_VOLTS = 0.1; // 200 mV peak-to-peak
+    const PERIOD = GENERATOR_RATE / GENERATOR_HZ;
+    const BATCH_SIZE = 2048;
 
     const settings = {
-      timePerDiv: 0.001,
-      voltsPerDiv: 1,
-      triggerVolts: 0,
-      triggerMode: "rising",
-      wave: "sine",
-      freqSpan: 5000,
-      dbPerDiv: 15,
-      refLevelDb: 0,
-      windowSeconds: 0.2,
-      windowType: "hann",
-      averages: 1,
+      input: "sine", time: 0.005, volts: 0.05, trigger: 0, triggerMode: "rising",
+      fftWindow: 0.2, windowType: "hann", span: 5000,
+      dbDiv: 15, refLevel: 0, averages: 1,
     };
+    let view = "scope";
+    let paused = false;
+    // A single shot stays selected through its frozen sweep, until Resume.
+    let singleShot = false;
+    const isArmed = () => singleShot && !paused;
+    const triggerMode = () => singleShot && settings.triggerMode === "none"
+      ? "rising" : settings.triggerMode;
+    let microphone = false;
+    let micMessage = "";
+    let sampleRate = GENERATOR_RATE;
+    let frameRequest = 0;
+    let phaseOffset = 0;
+    let phaseTime = 0;
 
-    // --- Helpers -------------------------------------------------------------
+    function setText(id, text) {
+      const node = $(id);
+      if (node.textContent !== text) node.textContent = text;
+    }
+
     function formatHz(hz) {
-      if (hz >= 1000) {
-        return (hz / 1000).toFixed(hz >= 10000 ? 1 : 2) + " kHz";
-      }
-      return hz.toFixed(1) + " Hz";
-    }
-
-    function trimNum(value, digits) {
-      if (Math.abs(value) < 1e-12) return "0";
-      const fixed = value.toFixed(digits);
-      return fixed.replace(/\.?0+$/, "");
-    }
-
-    function scopeTimeScale() {
-      if (settings.timePerDiv >= 1) return { unit: "s", scale: 1, digits: 2 };
-      if (settings.timePerDiv >= 1e-3) return { unit: "ms", scale: 1e3, digits: 1 };
-      return { unit: "µs", scale: 1e6, digits: 0 };
-    }
-
-    function scopeVoltsScale() {
-      if (settings.voltsPerDiv >= 0.25) return { unit: "V", scale: 1, digits: 1 };
-      return { unit: "mV", scale: 1e3, digits: 0 };
-    }
-
-    function spectrumHzScale(maxHz) {
-      if (maxHz >= 1000) return { unit: "kHz", scale: 1e-3, digits: 1 };
-      return { unit: "Hz", scale: 1, digits: 0 };
-    }
-
-    function formatTickNumber(value, { scale, digits }) {
-      const scaled = value * scale;
-      if (Math.abs(scaled) < 1e-12) return "0";
-      if (digits === 0) return String(Math.round(scaled));
-      return trimNum(scaled, digits);
+      return hz >= 1000 ? (hz / 1000).toFixed(2) + " kHz" : hz.toFixed(1) + " Hz";
     }
 
     function ensureFloat32(buf, size) {
-      return buf && buf.length === size ? buf : new Float32Array(size);
+      return buf?.length === size ? buf : new Float32Array(size);
     }
 
-    function nextPow2(n) {
-      let p = 1;
-      while (p < n) p <<= 1;
-      return p;
-    }
+    // Positions count samples since the last reset. Only storage indices wrap.
+    let ring = new Float32Array(sampleRate * RING_SECONDS);
+    let written = 0;
+    let end = 0;
+    let nextTrigger = 1;
+    let wrappedSamples;
+    let recentSamples = 0;
 
-    function spectrumFftSize() {
-      const windowSamples = Math.max(
-        2,
-        Math.round(settings.windowSeconds * sampleRate)
-      );
-      return Math.min(
-        FFT_SIZE_MAX,
-        Math.max(FFT_SIZE_MIN, nextPow2(windowSamples))
-      );
-    }
+    /* Live ring buffer strip (disabled)
+    const bufferMap = $("buffer-map");
+    const bufferTrack = $("buffer-track");
+    const storedBar = $("buffer-stored");
+    const sweepBar = $("buffer-first");
+    const wrapBar = $("buffer-wrap");
+    const writeMarker = $("buffer-write");
+    setText("buffer-duration", RING_SECONDS + " s");
 
-    function spectrumWindowSamples() {
-      const fftSize = spectrumFftSize();
-      const n = Math.max(2, Math.round(settings.windowSeconds * sampleRate));
-      return Math.min(n, fftSize);
+    // Use the same absolute sample positions as readWindow. The write position
+    // can be ahead of a triggered sweep, especially after a single capture.
+    function drawBufferMap(start, count) {
+      const capacity = ring.length;
+      const scale = plot.w / capacity;
+      const write = written % capacity;
+      const offset = start % capacity;
+      const first = Math.min(count, capacity - offset);
+      const wrapped = count - first;
+      const stored = Math.min(written, capacity) * scale;
+      // Expand subpixel windows toward the left so they end at the right sample.
+      const width = first ? Math.max(2, first * scale) : 0;
+      storedBar.style.width = stored + "px";
+      writeMarker.style.left = write * scale + "px";
+      sweepBar.style.left = Math.max(0, (offset + first) * scale - width) + "px";
+      sweepBar.style.width = width + "px";
+      wrapBar.style.width = (wrapped ? Math.max(2, wrapped * scale) : 0) + "px";
+      const ms = index => Math.round(1000 * index / sampleRate);
+      const sweep = count ? `Sweep starts at ${ms(offset)} ms and spans ${ms(count - 1)} ms` : "No sweep";
+      bufferTrack.setAttribute("aria-label", `${sweep}. Next write at ${ms(write)} ms.`);
     }
-
-    function actualFreqBinHz() {
-      return sampleRate / spectrumFftSize();
-    }
-
-    // Plot inset for tick numbers + side unit labels.
-    const PLOT_MARGIN = { left: 120, right: 90, top: 48, bottom: 70 };
-    const plotArea = {
-      x: PLOT_MARGIN.left,
-      y: PLOT_MARGIN.top,
-      w: canvas.width - PLOT_MARGIN.left - PLOT_MARGIN.right,
-      h: canvas.height - PLOT_MARGIN.top - PLOT_MARGIN.bottom,
-    };
-
-    function syncGeneratorSettings() {
-      const mode = el.input.value;
-      if (mode === "sine" || mode === "triangle") {
-        settings.wave = mode;
-      }
-    }
-
-    // Sample units match the capture/generator buffers (volts ≈ sample * fullScaleVolts).
-    function sampleToY(sample, plot) {
-      return (
-        plot.y +
-        plot.h / 2 -
-        (sample / fullScaleVolts) * plot.h * VERTICAL_FULL_SCALE_DIVS
-      );
-    }
-
-    function voltsToY(volts, plot) {
-      return sampleToY(volts / fullScaleVolts, plot);
-    }
-
-    function clearScopeReadouts() {
-      el.measureFrequency.textContent = "—";
-      el.measureVpp.textContent = "—";
-      el.measureRms.textContent = "—";
-      el.measureRate.textContent = audioCtx
-        ? Math.round(sampleRate / 1000) + " kHz"
-        : "simulated";
-    }
-
-    // --- Ring buffer (microphone capture) ------------------------------------
-    function resizeRingBufferIfNeeded() {
-      const needed = Math.ceil(sampleRate * RING_SECONDS);
-      if (ringBuffer.length === needed) return;
-      ringBuffer = new Float32Array(needed);
-      ringWrite = 0;
-      ringFilled = 0;
-    }
+    */
 
     function pushToRing(chunk) {
-      const n = chunk.length;
-      const len = ringBuffer.length;
-      const first = Math.min(n, len - ringWrite);
-      ringBuffer.set(chunk.subarray(0, first), ringWrite);
-      if (first < n) {
-        ringBuffer.set(chunk.subarray(first), 0);
+      const start = written % ring.length;
+      const first = Math.min(chunk.length, ring.length - start);
+      ring.set(chunk.subarray(0, first), start);
+      if (first < chunk.length) ring.set(chunk.subarray(first));
+      written += chunk.length;
+    }
+
+    function readWindow(position, count) {
+      const start = position % ring.length;
+      const first = ring.length - start;
+      // Both renderers consume the view synchronously, before the next batch.
+      if (count <= first) return ring.subarray(start, start + count);
+      wrappedSamples = ensureFloat32(wrappedSamples, count);
+      wrappedSamples.set(ring.subarray(start));
+      wrappedSamples.set(ring.subarray(0, count - first), first);
+      return wrappedSamples;
+    }
+
+    // Pre-fill the ring with copies of one complete cycle for both instruments.
+    function fillTestSignal() {
+      const triangle = settings.input === "triangle";
+      for (let i = 0; i < PERIOD; i++) {
+        const p = i / PERIOD;
+        const value = triangle ? 1 - 4 * Math.abs(p - 0.5) :
+          i === PERIOD / 2 ? 0 : Math.sin(p * Math.PI * 2);
+        ring[i] = GENERATOR_PEAK_VOLTS * value;
       }
-      ringWrite = (ringWrite + n) % len;
-      ringFilled = Math.min(len, ringFilled + n);
-    }
-
-    function clearRing() {
-      ringWrite = 0;
-      ringFilled = 0;
-    }
-
-    function copyRecentFromRing(count, into) {
-      const n = Math.min(count, ringFilled);
-      const out = ensureFloat32(into, n);
-      if (n === 0) return out;
-
-      const len = ringBuffer.length;
-      const start = (ringWrite - n + len) % len;
-      const first = Math.min(n, len - start);
-      out.set(ringBuffer.subarray(start, start + first), 0);
-      if (first < n) {
-        out.set(ringBuffer.subarray(0, n - first), first);
+      for (let n = PERIOD; n < ring.length; n *= 2) {
+        ring.copyWithin(n, 0, Math.min(n, ring.length - n));
       }
-      return out;
+      written = ring.length;
+      phaseOffset = 0;
+      phaseTime = performance.now();
     }
 
-    // --- Audio input ---------------------------------------------------------
-    function disconnectCurrentSource() {
-      if (outputNode) {
-        try { outputNode.disconnect(); } catch (_) {}
-        outputNode = null;
-      }
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop());
-        stream = null;
-      }
-    }
-
-    function micErrorMessage(error) {
-      const name = error && error.name;
-      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
-        return "MIC PERMISSION DENIED";
-      }
-      return "NO MICROPHONE FOUND";
-    }
-
-    function ensureCaptureGraph() {
-      if (captureNode) return Promise.resolve();
-      if (captureGraphPromise) return captureGraphPromise;
-
-      captureGraphPromise = (async () => {
-        if (!audioCtx.audioWorklet) {
-          throw new Error("AudioWorklet unavailable");
-        }
-
-        // data: works on file://; blob: is blocked (null origin / CORS).
-        const url =
-          "data:text/javascript;charset=utf-8," +
-          encodeURIComponent(CAPTURE_WORKLET_SOURCE);
-        await audioCtx.audioWorklet.addModule(url);
-
-        captureNode = new AudioWorkletNode(audioCtx, "scope-capture", {
-          numberOfInputs: 1,
-          numberOfOutputs: 1,
-          channelCount: 1,
-          outputChannelCount: [1],
-        });
-        captureNode.port.onmessage = (event) => {
-          if (!generatorMode) pushToRing(event.data);
-        };
-
-        captureMute = audioCtx.createGain();
-        captureMute.gain.value = 0;
-        captureNode.connect(captureMute);
-        captureMute.connect(audioCtx.destination);
-      })().catch((error) => {
-        captureGraphPromise = null;
-        throw error;
-      });
-
-      return captureGraphPromise;
-    }
-
-    function ensureAudioContext() {
-      if (audioCtx) return true;
-
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) return false;
-
-      audioCtx = new AudioContextClass();
-      sampleRate = audioCtx.sampleRate;
-      windowSampleCount = Math.max(
-        2,
-        Math.round(settings.timePerDiv * H_DIVS * sampleRate)
-      );
-      resizeRingBufferIfNeeded();
-      gridCacheKey = "";
-      return true;
-    }
-
-    function setupGenerator() {
-      audioInputGeneration += 1;
-      disconnectCurrentSource();
-      clearRing();
-      micStatusMessage = null;
-    }
-
-    async function setupMicrophone() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        micStatusMessage = "NO MICROPHONE FOUND";
-        return;
-      }
-
-      micStatusMessage = "REQUESTING MICROPHONE…";
-
-      try {
-        if (!ensureAudioContext()) {
-          micStatusMessage = "NO MICROPHONE FOUND";
-          return;
-        }
-        if (audioCtx.state === "suspended") await audioCtx.resume();
-
-        const generation = ++audioInputGeneration;
-        disconnectCurrentSource();
-        clearRing();
-
-        await ensureCaptureGraph();
-        if (generation !== audioInputGeneration) return;
-
-        let mediaStream;
-        try {
-          mediaStream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-              autoGainControl: false,
-              echoCancellation: false,
-              noiseSuppression: false,
-            },
-          });
-        } catch (error) {
-          if (generation !== audioInputGeneration || generatorMode) return;
-          micStatusMessage = micErrorMessage(error);
-          return;
-        }
-
-        if (generation !== audioInputGeneration || generatorMode) {
-          mediaStream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-
-        if (audioCtx.state === "suspended") await audioCtx.resume();
-
-        stream = mediaStream;
-        outputNode = audioCtx.createMediaStreamSource(mediaStream);
-        outputNode.connect(captureNode);
-        micStatusMessage = null;
-      } catch (_) {
-        micStatusMessage = "NO MICROPHONE FOUND";
-      }
-    }
-
-    function setupAudio() {
-      syncGeneratorSettings();
-      generatorMode = el.input.value !== "microphone";
-      if (generatorMode) {
-        setupGenerator();
-      } else {
-        setupMicrophone();
-      }
-    }
-
-    // --- Settings / UI controls ----------------------------------------------
-    function clampTriggerLevel() {
-      const max = fullScaleVolts;
-      let volts = Math.round(settings.triggerVolts * 10) / 10;
-      volts = Math.max(-max, Math.min(max, volts));
-      if (Math.abs(volts) < 1e-9) volts = 0;
-      settings.triggerVolts = volts;
-      const label = (Math.round(volts * 10) / 10).toFixed(1) + " V";
-      el.triggerValue.value = label;
-      el.triggerValue.textContent = label;
-    }
-
-    function bumpTriggerLevel(deltaSteps) {
-      settings.triggerVolts =
-        Math.round(settings.triggerVolts * 10 + deltaSteps) / 10;
-      clampTriggerLevel();
-    }
-
-    function readSettings() {
-      settings.timePerDiv = Number(el.time.value);
-      settings.voltsPerDiv = Number(el.volts.value);
-      settings.triggerMode = el.triggerMode.value;
-      settings.freqSpan = Number(el.span.value);
-      settings.dbPerDiv = Number(el.dbDiv.value);
-      settings.refLevelDb = Number(el.refLevel.value);
-      const nextWindowSeconds = Number(el.fftWindow.value);
-      const nextWindowType = el.windowType.value;
-      const nextAverages = Number(el.averages.value);
-      if (
-        nextWindowSeconds !== settings.windowSeconds ||
-        nextWindowType !== settings.windowType ||
-        nextAverages !== settings.averages
-      ) {
-        spectrumAvgPower = null;
-        spectrumAvgCount = 0;
-      }
-      settings.windowSeconds = nextWindowSeconds;
-      settings.windowType = nextWindowType;
-      settings.averages = nextAverages;
-      fullScaleVolts = settings.voltsPerDiv * VERTICAL_FULL_SCALE_DIVS;
-      windowSampleCount = Math.max(
-        2,
-        Math.round(settings.timePerDiv * H_DIVS * sampleRate)
-      );
-      clampTriggerLevel();
-      gridCacheKey = "";
-    }
-
-    function setViewMode(mode) {
-      viewMode = mode;
-      const scopeActive = mode === "scope";
-
-      el.tabScope.classList.toggle("active", scopeActive);
-      el.tabSpectrum.classList.toggle("active", !scopeActive);
-      el.tabScope.setAttribute("aria-selected", String(scopeActive));
-      el.tabSpectrum.setAttribute("aria-selected", String(!scopeActive));
-
-      el.scopeControls.classList.toggle("panel-hidden", !scopeActive);
-      el.spectrumControls.classList.toggle("panel-hidden", scopeActive);
-      el.readoutsScope.classList.toggle("panel-hidden", !scopeActive);
-      el.readoutsSpectrum.classList.toggle("panel-hidden", scopeActive);
-      gridCacheKey = "";
-    }
-
-    function createStepper({ valueId, selectId, downId, upId }) {
-      const valueEl = $(valueId);
-      const select = $(selectId);
-      const steps = Array.from(select.options).map((option) => ({
-        value: option.value,
-        label: option.textContent,
-      }));
-
-      let index = Math.max(
-        0,
-        steps.findIndex((step) => step.value === select.value)
-      );
-
-      function applyIndex(nextIndex, { silent } = {}) {
-        index = Math.max(0, Math.min(steps.length - 1, nextIndex));
-        const step = steps[index];
-        select.value = step.value;
-        valueEl.value = step.label;
-        valueEl.textContent = step.label;
-        if (!silent) {
-          select.dispatchEvent(new Event("change", { bubbles: true }));
-        }
-      }
-
-      $(downId).addEventListener("click", () => applyIndex(index - 1));
-      $(upId).addEventListener("click", () => applyIndex(index + 1));
-    }
-
-    // --- Drawing -------------------------------------------------------------
-    function drawAxisTicksOn(target, plot, mode) {
-      target.save();
-      target.strokeStyle = COLORS.text;
-      target.fillStyle = COLORS.text;
-      target.lineWidth = 1;
-      target.font = "28px ui-monospace, SFMono-Regular, Menlo, monospace";
-
-      const yScale =
-        mode === "scope"
-          ? scopeVoltsScale()
-          : { unit: "dB", scale: 1, digits: 0 };
-      const maxHz =
-        mode === "spectrum"
-          ? Math.min(settings.freqSpan, sampleRate / 2)
-          : 0;
-      const xScale =
-        mode === "scope" ? scopeTimeScale() : spectrumHzScale(maxHz);
-
-      target.textAlign = "right";
-      for (let i = 0; i <= V_DIVS; i++) {
-        const y = plot.y + (i * plot.h) / V_DIVS;
-        target.beginPath();
-        target.moveTo(plot.x - 10, y);
-        target.lineTo(plot.x, y);
-        target.stroke();
-
-        const value =
-          mode === "scope"
-            ? fullScaleVolts * (1 - (2 * i) / V_DIVS)
-            : settings.refLevelDb - i * settings.dbPerDiv;
-        const label =
-          mode === "scope" ? formatTickNumber(value, yScale) : String(value);
-
-        target.textBaseline =
-          i === 0 ? "top" : i === V_DIVS ? "bottom" : "middle";
-        target.fillText(label, plot.x - 14, y);
-      }
-
-      target.textBaseline = "top";
-      for (let i = 0; i <= H_DIVS; i++) {
-        const x = plot.x + (i * plot.w) / H_DIVS;
-        target.beginPath();
-        target.moveTo(x, plot.y + plot.h);
-        target.lineTo(x, plot.y + plot.h + 10);
-        target.stroke();
-
-        const value =
-          mode === "scope"
-            ? i * settings.timePerDiv
-            : (i / H_DIVS) * maxHz;
-
-        if (i === 0) target.textAlign = "left";
-        else if (i === H_DIVS) target.textAlign = "right";
-        else target.textAlign = "center";
-
-        target.fillText(
-          formatTickNumber(value, xScale),
-          x,
-          plot.y + plot.h + 14
-        );
-      }
-
-      target.font = "600 28px ui-monospace, SFMono-Regular, Menlo, monospace";
-      target.textAlign = "right";
-      target.textBaseline = "bottom";
-      target.fillText(yScale.unit, plot.x - 14, plot.y - 10);
-
-      target.textAlign = "left";
-      target.textBaseline = "top";
-      target.fillText(
-        xScale.unit,
-        plot.x + plot.w + 16,
-        plot.y + plot.h + 14
-      );
-
-      target.restore();
-    }
-
-    function paintGridLayer(width, height, { crosshair = false, mode = "scope" } = {}) {
-      const key = [
-        mode,
-        crosshair ? 1 : 0,
-        settings.timePerDiv,
-        settings.voltsPerDiv,
-        fullScaleVolts,
-        settings.freqSpan,
-        settings.dbPerDiv,
-        settings.refLevelDb,
-        sampleRate,
-        width,
-        height,
-      ].join("|");
-
-      if (key === gridCacheKey) return plotArea;
-
-      gridCanvas.width = width;
-      gridCanvas.height = height;
-      const g = gridCtx;
-      const plot = plotArea;
-
-      g.fillStyle = COLORS.canvasBg;
-      g.fillRect(0, 0, width, height);
-
-      g.save();
-      g.beginPath();
-      g.rect(plot.x, plot.y, plot.w, plot.h);
-      g.clip();
-
-      g.strokeStyle = COLORS.grid;
-      g.lineWidth = 1;
-
-      for (let i = 0; i <= H_DIVS; i++) {
-        const x = plot.x + (i * plot.w) / H_DIVS;
-        g.beginPath();
-        g.moveTo(x, plot.y);
-        g.lineTo(x, plot.y + plot.h);
-        g.stroke();
-      }
-
-      for (let i = 0; i <= V_DIVS; i++) {
-        const y = plot.y + (i * plot.h) / V_DIVS;
-        g.beginPath();
-        g.moveTo(plot.x, y);
-        g.lineTo(plot.x + plot.w, y);
-        g.stroke();
-      }
-
-      if (crosshair) {
-        g.strokeStyle = COLORS.gridAxis;
-        g.beginPath();
-        g.moveTo(plot.x + plot.w / 2, plot.y);
-        g.lineTo(plot.x + plot.w / 2, plot.y + plot.h);
-        g.moveTo(plot.x, plot.y + plot.h / 2);
-        g.lineTo(plot.x + plot.w, plot.y + plot.h / 2);
-        g.stroke();
-      }
-
-      g.restore();
-
-      g.strokeStyle = COLORS.border;
-      g.lineWidth = 1;
-      g.strokeRect(plot.x + 0.5, plot.y + 0.5, plot.w - 1, plot.h - 1);
-
-      drawAxisTicksOn(g, plot, mode);
-      gridCacheKey = key;
-      return plot;
-    }
-
-    function blitGrid(width, height, opts) {
-      const plot = paintGridLayer(width, height, opts);
-      ctx.drawImage(gridCanvas, 0, 0);
-      return plot;
-    }
-
-    function drawTriggerLevel(plot) {
-      const y = voltsToY(settings.triggerVolts, plot);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(plot.x, plot.y, plot.w, plot.h);
-      ctx.clip();
-      ctx.strokeStyle = COLORS.trigger;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath();
-      ctx.moveTo(plot.x, y);
-      ctx.lineTo(plot.x + plot.w, y);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function drawStatusBadge(text, plot, topY) {
-      ctx.save();
-      const fontSize = 33;
-      ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-      const padX = 16;
-      const padY = 12;
-      const labelWidth = ctx.measureText(text).width;
-      const boxW = labelWidth + padX * 2 + 10;
-      const boxH = fontSize + padY * 2;
-      const x = plot.x + 14;
-      const y = topY;
-
-      ctx.fillStyle = COLORS.badgeBg;
-      ctx.fillRect(x, y, boxW, boxH);
-      ctx.fillStyle = COLORS.trigger;
-      ctx.fillRect(x, y, 6, boxH);
-
-      ctx.fillStyle = COLORS.trigger;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, x + padX + 6, y + boxH / 2);
-      ctx.restore();
-      return boxH;
-    }
-
-    function drawStatusStack(plot, labels) {
-      let topY = plot.y + 14;
-      for (const text of labels) {
-        if (!text) continue;
-        topY += drawStatusBadge(text, plot, topY) + 10;
-      }
-    }
-
-    function drawViewStatus(plot, labels) {
-      if (!generatorMode) labels.push(micStatusMessage);
-      drawStatusStack(plot, labels);
-    }
-
-    function drawScopeStatus(plot, { waitingForTrigger = false } = {}) {
-      const labels = [];
-      if (paused) {
-        labels.push("PAUSED");
-      } else if (waitingForTrigger || singleShotArmed) {
-        labels.push(singleShotArmed ? "ARMED" : "UNTRIGGERED");
-      }
-      drawViewStatus(plot, labels);
-    }
-
-    function drawSpectrumStatus(plot) {
-      const labels = [];
-      if (paused) labels.push("PAUSED");
-      drawViewStatus(plot, labels);
-    }
-
-    function drawWaveform(samples, plot) {
-      const n = samples.length;
-      if (n < 2) return;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(plot.x, plot.y, plot.w, plot.h);
-      ctx.clip();
-
-      ctx.strokeStyle = COLORS.trace;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-
-      if (n <= plot.w) {
-        for (let i = 0; i < n; i++) {
-          const x = plot.x + (i / (n - 1)) * (plot.w - 1);
-          const y = sampleToY(samples[i] || 0, plot);
-          if (i === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
-        }
-      } else {
-        for (let i = 0; i < plot.w; i++) {
-          const start = Math.floor((i / plot.w) * n);
-          const end = Math.max(start + 1, Math.floor(((i + 1) / plot.w) * n));
-          let min = Infinity;
-          let max = -Infinity;
-          for (let j = start; j < end; j++) {
-            const value = samples[j] || 0;
-            if (value < min) min = value;
-            if (value > max) max = value;
-          }
-          const x = plot.x + i;
-          ctx.moveTo(x, sampleToY(min, plot));
-          ctx.lineTo(x, sampleToY(max, plot));
-        }
-      }
-
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function drawSpectrum(magnitudesDb, plot) {
-      const binHz = actualFreqBinHz();
-      const maxHz = Math.min(settings.freqSpan, sampleRate / 2);
-      const topDb = settings.refLevelDb;
-      const bottomDb = topDb - settings.dbPerDiv * V_DIVS;
-      const maxBin = Math.min(
-        magnitudesDb.length - 1,
-        Math.floor(maxHz / binHz)
-      );
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(plot.x, plot.y, plot.w, plot.h);
-      ctx.clip();
-
-      ctx.strokeStyle = COLORS.trace;
-      ctx.fillStyle = COLORS.traceFill;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(plot.x, plot.y + plot.h);
-
-      let peakDb = -Infinity;
-      let peakBin = 0;
-      peakYs = ensureFloat32(peakYs, Math.ceil(plot.w));
-
-      for (let i = 0; i < plot.w; i++) {
-        const freq = (i / Math.max(plot.w - 1, 1)) * maxHz;
-        const bin = Math.min(maxBin, Math.round(freq / binHz));
-        const db = magnitudesDb[bin];
-        if (db > peakDb) {
-          peakDb = db;
-          peakBin = bin;
-        }
-        const y = Math.min(
-          plot.y + plot.h,
-          Math.max(
-            plot.y,
-            plot.y + ((topDb - db) / (topDb - bottomDb)) * plot.h
-          )
-        );
-        peakYs[i] = y;
-        ctx.lineTo(plot.x + i, y);
-      }
-
-      ctx.lineTo(plot.x + plot.w, plot.y + plot.h);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      const peakHz = peakBin * binHz;
-      const peakX =
-        plot.x + (maxHz > 0 ? (peakHz / maxHz) * (plot.w - 1) : 0);
-      const peakY =
-        peakYs[Math.round(peakX - plot.x)] ?? plot.y + plot.h / 2;
-
-      ctx.strokeStyle = COLORS.text;
-      ctx.fillStyle = COLORS.text;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(peakX, peakY);
-      ctx.lineTo(peakX, Math.max(plot.y + 18, peakY - 18));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(peakX, peakY, 3, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.font = "600 26px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.textBaseline = "bottom";
-      const label = formatHz(peakHz);
-      const labelWidth = ctx.measureText(label).width;
-      let labelX = peakX + 10;
-      if (labelX + labelWidth > plot.x + plot.w - 10) {
-        labelX = peakX - 10 - labelWidth;
-      }
-      ctx.fillText(
-        label,
-        Math.max(plot.x + 10, labelX),
-        Math.max(plot.y + 28, peakY - 10)
-      );
-      ctx.restore();
-
-      return { peakHz, peakDb };
-    }
-
-    // --- Signal generation / capture -----------------------------------------
-    function sampleWaveform(phaseRadians) {
-      const amp = GENERATOR_VPP / 2 / fullScaleVolts;
-      if (settings.wave === "triangle") {
-        const p = ((phaseRadians / (2 * Math.PI)) % 1 + 1) % 1;
-        const tri = p < 0.5 ? 4 * p - 1 : 3 - 4 * p;
-        return amp * tri;
-      }
-      return amp * Math.sin(phaseRadians);
-    }
-
-    function findTriggerIndex(samples) {
-      if (settings.triggerMode === "none") return 0;
-
-      const rising = settings.triggerMode === "rising";
-      const threshold = settings.triggerVolts / fullScaleVolts;
-      for (let i = 1; i < samples.length; i++) {
-        const previous = samples[i - 1];
-        const current = samples[i];
-        if (rising) {
-          if (previous < threshold && current >= threshold) return i;
-        } else if (previous > threshold && current <= threshold) {
+    function sweepStart(count, oldest) {
+      const latest = end - count;
+      const mode = triggerMode();
+      if (mode === "none") return latest;
+
+      // A valid edge needs a predecessor and a full sweep following it.
+      // Single scans forward once. Live sweeps prefer the newest usable edge.
+      const rising = mode === "rising";
+      const level = settings.trigger;
+      const forward = isArmed() && microphone;
+      // Several batches may arrive before a repaint. Cover every newly eligible edge.
+      const lookback = microphone ? Math.max(count, BATCH_SIZE, recentSamples) : PERIOD;
+      const first = Math.max(oldest + 1, forward ? nextTrigger : latest - lookback);
+      for (let i = forward ? first : latest; i >= first && i <= latest; i += forward ? 1 : -1) {
+        const previous = ring[(i - 1) % ring.length];
+        const current = ring[i % ring.length];
+        if (rising ? previous < level && current >= level : previous > level && current <= level) {
           return i;
         }
       }
+      if (forward) nextTrigger = latest + 1;
       return -1;
     }
 
-    function generateSamples(frameTime) {
-      // Oversample relative to the display so the trace stays smooth on fast timebases.
-      const windowCount = Math.max(windowSampleCount, canvas.width * 4);
-      const samplePeriod = (settings.timePerDiv * H_DIVS) / windowCount;
-      const triggered = settings.triggerMode !== "none";
-      const searchLen = triggered ? windowCount * 2 : windowCount;
-      scratchSearch = ensureFloat32(scratchSearch, searchLen);
-
-      for (let i = 0; i < searchLen; i++) {
-        const t = i * samplePeriod + phase;
-        scratchSearch[i] = sampleWaveform(
-          t * GENERATOR_FREQUENCY * 2 * Math.PI
-        );
-      }
-
-      phase += (frameTime - lastFrameTime) / 1000;
-
-      let start = 0;
-      if (triggered) {
-        const triggerAt = findTriggerIndex(scratchSearch);
-        if (triggerAt < 0) return null;
-        start = Math.min(triggerAt, windowCount);
-      }
-
-      scratchWindow = ensureFloat32(scratchWindow, windowCount);
-      scratchWindow.set(scratchSearch.subarray(start, start + windowCount));
-      return scratchWindow;
-    }
-
-    function captureMicrophoneWindow() {
-      const windowCount = windowSampleCount;
-      const searchCount = Math.min(ringFilled, windowCount * 2);
-      const recent = copyRecentFromRing(searchCount, scratchSearch);
-      scratchSearch = recent;
-
-      if (recent.length < 2) {
-        if (settings.triggerMode === "none") {
-          scratchWindow = ensureFloat32(scratchWindow, windowCount);
-          scratchWindow.fill(0);
-          return scratchWindow;
+    // Each recording gets an ID. Reset the partial batch on the audio thread
+    // and reject any earlier messages still queued on the UI thread.
+    const CAPTURE_WORKLET_SOURCE = `
+      class ScopeCaptureProcessor extends AudioWorkletProcessor {
+        constructor() {
+          super();
+          this.buffer = new Float32Array(${BATCH_SIZE});
+          this.port.onmessage = ({ data }) => {
+            this.recording = data;
+            this.filled = 0;
+          };
         }
-        return null;
+        process(inputs) {
+          const channel = inputs[0][0];
+          if (!this.recording || !channel) return true;
+          let offset = 0;
+          while (offset < channel.length) {
+            const take = Math.min(this.buffer.length - this.filled, channel.length - offset);
+            this.buffer.set(channel.subarray(offset, offset + take), this.filled);
+            this.filled += take;
+            offset += take;
+            if (this.filled === this.buffer.length) {
+              const batch = this.buffer;
+              this.port.postMessage({ id: this.recording, batch }, [batch.buffer]);
+              this.buffer = new Float32Array(${BATCH_SIZE});
+              this.filled = 0;
+            }
+          }
+          return true;
+        }
       }
+      registerProcessor("scope-capture", ScopeCaptureProcessor);
+    `;
 
-      let start;
-      if (settings.triggerMode === "none") {
-        start = Math.max(0, recent.length - windowCount);
-      } else {
-        const triggerAt = findTriggerIndex(recent);
-        if (triggerAt < 0) return null;
-        start = Math.min(triggerAt, Math.max(0, recent.length - windowCount));
-      }
+    let recording = 0;
+    let audioCtx = null;
+    let capture = null;
+    let stream = null;
 
-      scratchWindow = ensureFloat32(scratchWindow, windowCount);
-      for (let i = 0; i < windowCount; i++) {
-        const index = start + i;
-        scratchWindow[i] = index < recent.length ? recent[index] : 0;
-      }
-      return scratchWindow;
+    function receiveBatch({ data }) {
+      if (paused || !microphone || data.id !== recording) return;
+      pushToRing(data.batch);
+      requestDraw();
     }
 
-    function spectrumTimeSamples(frameTime) {
-      const fftSize = spectrumFftSize();
-      const windowSamples = spectrumWindowSamples();
-      scratchSpectrumTime = ensureFloat32(scratchSpectrumTime, fftSize);
-      scratchSpectrumTime.fill(0);
-
-      if (!generatorMode && stream && ringFilled > 0) {
-        const n = Math.min(windowSamples, ringFilled);
-        const fromRing = copyRecentFromRing(n, null);
-        scratchSpectrumTime.set(fromRing, fftSize - fromRing.length);
-        return scratchSpectrumTime;
+    function disconnectMicrophone() {
+      if (capture) {
+        capture.port.close();
+        capture.disconnect();
+        capture = null;
       }
-
-      for (let i = 0; i < windowSamples; i++) {
-        const t = phase + i / sampleRate;
-        scratchSpectrumTime[fftSize - windowSamples + i] = sampleWaveform(
-          t * GENERATOR_FREQUENCY * 2 * Math.PI
-        );
-      }
-      phase += (frameTime - lastFrameTime) / 1000;
-      return scratchSpectrumTime;
+      stream?.getTracks().forEach(track => track.stop());
+      stream = null;
+      audioCtx?.close();
+      audioCtx = null;
     }
 
-    // --- FFT / measurements --------------------------------------------------
+    async function selectInput() {
+      disconnectMicrophone();
+      microphone = settings.input === "microphone";
+      sampleRate = GENERATOR_RATE;
+      micMessage = microphone ? "Requesting microphone…" : "";
+      if (!microphone) {
+        ring = ensureFloat32(ring, sampleRate * RING_SECONDS);
+        fillTestSignal();
+      }
+      startRecording();
+      if (!microphone) return;
+
+      let context;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        context = audioCtx = new AudioContextClass();
+        sampleRate = context.sampleRate;
+        ring = ensureFloat32(ring, sampleRate * RING_SECONDS);
+        await context.resume();
+        if (context !== audioCtx) return;
+        const url = "data:text/javascript;charset=utf-8," + encodeURIComponent(CAPTURE_WORKLET_SOURCE);
+        await context.audioWorklet.addModule(url);
+        if (context !== audioCtx) return;
+        const input = await navigator.mediaDevices.getUserMedia({
+          audio: { autoGainControl: false, echoCancellation: false, noiseSuppression: false },
+        });
+        if (context !== audioCtx) {
+          input.getTracks().forEach(track => track.stop());
+          return;
+        }
+        stream = input;
+        capture = new AudioWorkletNode(context, "scope-capture", {
+          channelCount: 1, channelCountMode: "explicit",
+        });
+        capture.port.onmessage = receiveBatch;
+        capture.port.postMessage(paused ? 0 : recording);
+        context.createMediaStreamSource(input).connect(capture);
+        // The processor never writes to its output, so monitoring stays silent.
+        capture.connect(context.destination);
+        input.getAudioTracks()[0].onended = () => {
+          if (input !== stream) return;
+          disconnectMicrophone();
+          micMessage = "Microphone disconnected";
+          requestDraw();
+        };
+        micMessage = "";
+      } catch (error) {
+        if (context && context !== audioCtx) return;
+        disconnectMicrophone();
+        micMessage = error.name === "NotAllowedError"
+          ? "Microphone permission denied" : "Microphone unavailable";
+      }
+      requestDraw();
+    }
+
+    // FFT. Reuse coefficients, twiddle factors and working arrays between batches.
+    let fftWindowCoef, fftWindowNorm, fftWindowCacheKey, fftTwiddles;
+    let fftReal, fftImag, power;
+    let lastSpectrumEnd = -1;
+    let binHz = 0;
+
     function windowSample(type, i, n) {
       if (n <= 1) return 1;
       const phase = (2 * Math.PI * i) / (n - 1);
@@ -1490,7 +833,7 @@ registerProcessor("scope-capture", ScopeCaptureProcessor);
     }
 
     function ensureTwiddles(n) {
-      if (fftTwiddles && fftTwiddles.n === n) return fftTwiddles.stages;
+      if (fftTwiddles?.n === n) return fftTwiddles.stages;
       const stages = [];
       for (let len = 2; len <= n; len <<= 1) {
         const half = len >> 1;
@@ -1514,7 +857,7 @@ registerProcessor("scope-capture", ScopeCaptureProcessor);
       return stages;
     }
 
-    function fft(real, imag) {
+    function fftRealInput(real, imag) {
       const n = real.length;
       let j = 0;
       for (let i = 1; i < n; i++) {
@@ -1522,18 +865,13 @@ registerProcessor("scope-capture", ScopeCaptureProcessor);
         for (; j & bit; bit >>= 1) j ^= bit;
         j ^= bit;
         if (i < j) {
-          let tmp = real[i];
+          const tmp = real[i];
           real[i] = real[j];
           real[j] = tmp;
-          tmp = imag[i];
-          imag[i] = imag[j];
-          imag[j] = tmp;
         }
       }
 
-      const stages = ensureTwiddles(n);
-      for (let s = 0; s < stages.length; s++) {
-        const { len, re: twRe, im: twIm } = stages[s];
+      for (const { len, re: twRe, im: twIm } of ensureTwiddles(n)) {
         const half = len >> 1;
         for (let i = 0; i < n; i += len) {
           for (let k = 0; k < half; k++) {
@@ -1552,316 +890,633 @@ registerProcessor("scope-capture", ScopeCaptureProcessor);
       }
     }
 
-    function computeSpectrumPower(timeSamples) {
-      const fftSize = timeSamples.length;
-      const windowSamples = spectrumWindowSamples();
-      const windowStart = fftSize - windowSamples;
-      fftReal = ensureFloat32(fftReal, fftSize);
-      fftImag = ensureFloat32(fftImag, fftSize);
-      const win = ensureWindow(windowSamples);
-
-      fftReal.fill(0);
+    function computeSpectrum(count) {
+      if (lastSpectrumEnd === end) return;
+      const size = 2 ** Math.ceil(Math.log2(count));
+      binHz = sampleRate / size;
+      const data = readWindow(end - count, count);
+      const weights = ensureWindow(count);
+      fftReal = ensureFloat32(fftReal, size);
+      fftImag = ensureFloat32(fftImag, size);
+      for (let i = 0; i < count; i++) fftReal[i] = data[i] * weights[i];
+      fftReal.fill(0, count);
       fftImag.fill(0);
-      for (let i = 0; i < windowSamples; i++) {
-        fftReal[windowStart + i] =
-          (timeSamples[windowStart + i] || 0) * win[i];
-      }
+      fftRealInput(fftReal, fftImag);
 
-      fft(fftReal, fftImag);
-
-      const bins = fftSize / 2;
-      fftPower = ensureFloat32(fftPower, bins);
-      const norm = fftWindowNorm;
-      for (let k = 0; k < bins; k++) {
-        const mag = Math.hypot(fftReal[k], fftImag[k]) / norm;
-        fftPower[k] = mag * mag;
-      }
-      return fftPower;
-    }
-
-    function powerToDb(power, into) {
-      const magnitudesDb = ensureFloat32(into, power.length);
+      power = ensureFloat32(power, size / 2 + 1);
+      const alpha = lastSpectrumEnd < 0 ? 1 : 1 / settings.averages;
+      const norm = 1 / (fftWindowNorm * fftWindowNorm);
       for (let k = 0; k < power.length; k++) {
-        magnitudesDb[k] = 10 * Math.log10(power[k] + 1e-24);
+        // Fold negative frequencies into the positive half, except DC and Nyquist.
+        const scale = k === 0 || k === size / 2 ? norm : 4 * norm;
+        const value = (fftReal[k] ** 2 + fftImag[k] ** 2) * scale;
+        power[k] = alpha === 1 ? value : power[k] + alpha * (value - power[k]);
       }
-      return magnitudesDb;
+      lastSpectrumEnd = end;
     }
 
-    function computeAveragedSpectrum(timeSamples) {
-      const power = computeSpectrumPower(timeSamples);
-      const nAvg = Math.max(1, settings.averages);
+    // Static grid underneath the transparent trace. Coordinates are in CSS pixels.
+    const grid = $("grid");
+    const axes = grid.getContext("2d");
+    const trace = getComputedStyle(document.documentElement).getPropertyValue("--trace").trim();
+    let plot;
+    let gridDirty = true;
 
-      if (nAvg <= 1) {
-        spectrumAvgPower = null;
-        spectrumAvgCount = 0;
-        scratchMagnitudesDb = powerToDb(power, scratchMagnitudesDb);
-        return scratchMagnitudesDb;
+    function resizePlot() {
+      const width = grid.clientWidth;
+      const height = grid.clientHeight;
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      for (const layer of [grid, canvas]) {
+        layer.width = Math.round(width * ratio);
+        layer.height = Math.round(height * ratio);
+        layer.getContext("2d").setTransform(ratio, 0, 0, ratio, 0, 0);
       }
+      const { fontSize, fontFamily } = getComputedStyle(grid);
+      const left = width < 550 ? 54 : 60;
+      plot = {
+        x: left, y: 34, w: width - left - 38, h: height - 68,
+        font: fontSize + " " + fontFamily,
+      };
+      // bufferMap.style.setProperty("--plot-left", plot.x + "px");
+      // bufferMap.style.setProperty("--plot-right", width - plot.x - plot.w + "px");
+      gridDirty = true;
+    }
 
-      if (!spectrumAvgPower || spectrumAvgPower.length !== power.length) {
-        spectrumAvgPower = new Float32Array(power.length);
-        spectrumAvgCount = 0;
+    function maxHz() {
+      return Math.min(settings.span, sampleRate / 2);
+    }
+
+    function drawGrid() {
+      const { x, y, w, h } = plot;
+      const scope = view === "scope";
+      const ms = settings.time >= 0.001;
+      const mv = settings.volts < 0.25;
+      const xStep = scope ? settings.time * (ms ? 1000 : 1e6) : maxHz() / H_DIVS / 1000;
+      const yStep = scope ? settings.volts * (mv ? 1000 : 1) : settings.dbDiv;
+      const top = scope ? yStep * V_DIVS / 2 : settings.refLevel;
+      const g = axes;
+      g.clearRect(0, 0, grid.width, grid.height);
+      g.font = plot.font;
+      g.fillStyle = "#000";
+      g.fillRect(x, y, w, h);
+      g.strokeStyle = "#808080";
+      g.beginPath();
+      g.textAlign = "right";
+      g.textBaseline = "alphabetic";
+      g.fillText(scope ? (mv ? "mV" : "V") : "dBFS", x - 9, y - 16);
+      g.textBaseline = "middle";
+      for (let i = 0; i <= V_DIVS; i++) {
+        const row = y + h * i / V_DIVS;
+        g.fillText(String(+(top - i * yStep).toFixed(2)), x - 9, row);
+        if (i > 0 && i < V_DIVS) {
+          g.moveTo(x, Math.floor(row) + 0.5);
+          g.lineTo(x + w, Math.floor(row) + 0.5);
+        }
       }
+      // Keep every grid line, skipping tick labels only when they would crowd.
+      g.textBaseline = "top";
+      const labels = Array.from({ length: H_DIVS + 1 }, (_, i) => String(+(xStep * i).toFixed(2)));
+      const widest = Math.max(...labels.map(label => g.measureText(label).width));
+      const spacing = widest / 2 + g.measureText(labels[H_DIVS]).width + 6;
+      const stride = [1, 2, 5, 10].find(step => step * w / H_DIVS >= spacing) || H_DIVS;
+      for (let i = 0; i <= H_DIVS; i++) {
+        const col = x + w * i / H_DIVS;
+        if (i > 0 && i < H_DIVS) {
+          g.moveTo(Math.floor(col) + 0.5, y);
+          g.lineTo(Math.floor(col) + 0.5, y + h);
+        }
+        if (i % stride) continue;
+        g.textAlign = i === H_DIVS ? "right" : "center";
+        g.fillText(labels[i], col, y + h + 9);
+      }
+      g.textAlign = "left";
+      g.fillText(scope ? (ms ? "ms" : "µs") : "kHz", x + w + 6, y + h + 9);
+      g.stroke();
+      gridDirty = false;
+    }
 
-      const alpha = 1 / nAvg;
-      if (spectrumAvgCount === 0) {
-        spectrumAvgPower.set(power);
+    function sampleY(value) {
+      return plot.y + plot.h * (0.5 - value / (settings.volts * V_DIVS));
+    }
+
+    function drawTrigger() {
+      if (triggerMode() === "none") return;
+      const row = Math.floor(sampleY(settings.trigger));
+      const y = Math.min(row, plot.y + plot.h - 1) + 0.5;
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = axes.lineWidth;
+      ctx.beginPath();
+      ctx.moveTo(plot.x, y);
+      ctx.lineTo(plot.x + plot.w, y);
+      ctx.stroke();
+    }
+
+    function drawWaveform(data) {
+      const { x, w } = plot;
+      const n = data.length;
+      // Preserve the shape of short sweeps even on narrow screens.
+      const points = n <= Math.max(4096, 3 * w) ? n : w;
+      if (n > 3 * w) ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i < points; i++) {
+        const col = x + i * w / (points - 1);
+        if (points === n) {
+          ctx.lineTo(col, sampleY(data[i]));
+          continue;
+        }
+        // Keep both extrema in each pixel column, including short transients.
+        const first = Math.floor(i * n / points);
+        const limit = Math.floor((i + 1) * n / points);
+        let low = data[first], high = low;
+        for (let j = first + 1; j < limit; j++) {
+          const value = data[j];
+          if (value < low) low = value;
+          if (value > high) high = value;
+        }
+        ctx.lineTo(col, sampleY(low));
+        if (low !== high) ctx.lineTo(col, sampleY(high));
+      }
+      ctx.stroke();
+    }
+
+    function drawSpectrum() {
+      const { x, y, w, h } = plot;
+      const bins = maxHz() / binHz;
+      const last = Math.min(power.length - 1, Math.floor(bins));
+      const range = settings.dbDiv * V_DIVS;
+      const toDb = value => 10 * Math.log10(value);
+      // Zero power is −Infinity dBFS. Keep it below the plot at every scale.
+      const position = db => db === -Infinity ? y + h + 2 : y + h * (settings.refLevel - db) / range;
+      let peak = 0;
+      ctx.beginPath();
+      // Scan every visible bin before reducing to pixels so narrow peaks survive.
+      for (let k = 0; k <= last;) {
+        const col = k * w / bins;
+        const stop = Math.min(last + 1, Math.ceil((Math.floor(col) + 1) * bins / w));
+        let best = k++;
+        while (k < stop) {
+          if (power[k] > power[best]) best = k;
+          k++;
+        }
+        if (power[best] > power[peak]) peak = best;
+        ctx.lineTo(x + best * w / bins, position(toDb(power[best])));
+      }
+      ctx.stroke();
+      setText("measureFreqBin", binHz.toFixed(2) + " Hz");
+      if (!power[peak]) {
+        setText("measurePeakFreq", "—");
+        setText("measurePeakDb", "—");
+        return null;
+      }
+      const peakDb = toDb(power[peak]);
+      const label = formatHz(peak * binHz);
+      const px = x + peak * w / bins;
+      const py = Math.max(y + 3, Math.min(y + h - 3, position(peakDb)));
+      ctx.fillStyle = trace;
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, Math.PI * 2);
+      ctx.fill();
+      setText("measurePeakFreq", label);
+      setText("measurePeakDb", peakDb.toFixed(1) + " dBFS");
+      return { x: px, label };
+    }
+
+    function drawPeakLabel(peak) {
+      ctx.font = plot.font;
+      ctx.fillStyle = "#000";
+      ctx.textAlign = "center";
+      const half = ctx.measureText(peak.label).width / 2;
+      const x = Math.max(plot.x + half, Math.min(peak.x, plot.x + plot.w - half));
+      ctx.fillText(peak.label, x, plot.y - 11);
+      ctx.beginPath();
+      ctx.moveTo(peak.x - 4, plot.y - 7);
+      ctx.lineTo(peak.x + 4, plot.y - 7);
+      ctx.lineTo(peak.x, plot.y - 1);
+      ctx.fill();
+    }
+
+    function requestDraw() {
+      if (!frameRequest && view !== "help") frameRequest = requestAnimationFrame(draw);
+    }
+
+    function advanceWindow(time) {
+      if (microphone) {
+        // Preserve the trigger search range across redraws of the same audio.
+        if (written !== end) recentSamples = written - end;
+        end = written;
+        return;
+      }
+      if (view === "scope" && triggerMode() === "none") {
+        const elapsed = Math.max(0, time - phaseTime);
+        phaseOffset = (phaseOffset + elapsed * sampleRate / 1000) % PERIOD;
+        phaseTime = time;
+        requestDraw();
+      }
+      end = written - PERIOD + Math.floor(phaseOffset);
+    }
+
+    function draw(time) {
+      frameRequest = 0;
+      if (view === "help") return;
+      if (!plot) resizePlot();
+      if (gridDirty) drawGrid();
+      if (!paused) advanceWindow(time);
+      const scope = view === "scope";
+      // N time intervals need N + 1 points to place both ends on the grid.
+      const count = scope
+        ? Math.round(sampleRate * settings.time * H_DIVS) + 1
+        : Math.round(sampleRate * settings.fftWindow);
+      const oldest = Math.max(0, written - ring.length);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plot.x, plot.y, plot.w, plot.h);
+      ctx.clip();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = trace;
+
+      let peak;
+      const ready = end - oldest >= count;
+      const start = ready && scope ? sweepStart(count, oldest) : end - count;
+      const hasWindow = !micMessage && ready && start >= oldest;
+      // if (scope) drawBufferMap(hasWindow ? start : 0, hasWindow ? count : 0);
+      if (!hasWindow) {
+        if (!scope) {
+          for (const id of ["measurePeakFreq", "measurePeakDb", "measureFreqBin"]) setText(id, "—");
+        }
+      } else if (scope) {
+        if (isArmed()) {
+          end = start + count;
+          pauseRecording();
+        }
+        drawWaveform(readWindow(start, count));
       } else {
-        for (let k = 0; k < power.length; k++) {
-          spectrumAvgPower[k] =
-            spectrumAvgPower[k] * (1 - alpha) + power[k] * alpha;
-        }
+        computeSpectrum(count);
+        peak = drawSpectrum();
       }
-      spectrumAvgCount = Math.min(spectrumAvgCount + 1, nAvg);
-      scratchMagnitudesDb = powerToDb(spectrumAvgPower, scratchMagnitudesDb);
-      return scratchMagnitudesDb;
+      if (scope) drawTrigger();
+      ctx.restore();
+      if (peak) drawPeakLabel(peak);
+
+      const rate = (sampleRate / 1000) + " kHz";
+      setText(scope ? "measureRate" : "measureSpecRate", micMessage ? "—" : rate);
+      let status = paused ? "Paused" : "Running";
+      if (isArmed()) status = "Armed";
+      else if (!ready) status = paused ? "Paused · not enough samples" : "Collecting samples…";
+      else if (start < oldest) status = paused ? "Paused · no crossing" : "Waiting for trigger";
+      setText("status", micMessage || status);
     }
 
-    function updateScopeMeasurements(samples) {
-      let min = Infinity;
-      let max = -Infinity;
-      let sumSquares = 0;
-      for (let i = 0; i < samples.length; i++) {
-        const value = samples[i];
-        if (value < min) min = value;
-        if (value > max) max = value;
-        sumSquares += value * value;
-      }
-
-      const threshold = settings.triggerVolts / fullScaleVolts;
-      let firstCrossing = -1;
-      let lastCrossing = -1;
-      let crossingCount = 0;
-      for (let i = 1; i < samples.length; i++) {
-        if (samples[i - 1] < threshold && samples[i] >= threshold) {
-          if (crossingCount === 0) firstCrossing = i;
-          lastCrossing = i;
-          crossingCount += 1;
-        }
-      }
-
-      const samplePeriod = (settings.timePerDiv * H_DIVS) / samples.length;
-      let measuredHz = 0;
-      if (crossingCount > 1) {
-        measuredHz =
-          (crossingCount - 1) /
-          ((lastCrossing - firstCrossing) * samplePeriod);
-      }
-
-      const scale = fullScaleVolts;
-      el.measureFrequency.textContent = measuredHz ? formatHz(measuredHz) : "—";
-      el.measureVpp.textContent = ((max - min) * scale).toFixed(2) + " V";
-      el.measureRms.textContent =
-        Math.sqrt((sumSquares / samples.length) * scale * scale).toFixed(2) +
-        " V";
-      el.measureRate.textContent = audioCtx
-        ? Math.round(sampleRate / 1000) + " kHz"
-        : "simulated";
+    function updateActions() {
+      setText("pause", paused ? "Resume" : "Pause");
+      setText("single", isArmed() ? "Armed" : "Single");
+      $("single").setAttribute("aria-pressed", String(isArmed()));
+      requestDraw();
     }
 
-    function updateSpectrumMeasurements(peak) {
-      el.measurePeakFreq.textContent = Number.isFinite(peak.peakHz)
-        ? formatHz(peak.peakHz)
-        : "—";
-      el.measurePeakDb.textContent = Number.isFinite(peak.peakDb)
-        ? peak.peakDb.toFixed(1) + " dB"
-        : "—";
-      el.measureFreqBin.textContent = formatHz(actualFreqBinHz());
-      el.measureSpecRate.textContent =
-        Math.round(sampleRate / 1000) + " kHz";
+    function pauseRecording() {
+      paused = true;
+      capture?.port.postMessage(0);
+      updateActions();
     }
 
-    // --- Frame loop ----------------------------------------------------------
-    function drawScopeFrame(frameTime, width, height) {
-      const plot = blitGrid(width, height, { crosshair: true, mode: "scope" });
-
-      let samples;
-      if (!paused) {
-        samples =
-          !generatorMode && stream
-            ? captureMicrophoneWindow()
-            : generateSamples(frameTime);
-        lastFrameTime = frameTime;
-
-        if (!samples) {
-          clearScopeReadouts();
-          drawTriggerLevel(plot);
-          drawScopeStatus(plot, { waitingForTrigger: true });
-          return;
-        }
-
-        frozenSamples = samples;
-
-        if (singleShotArmed) {
-          frozenSamples = samples.slice();
-          singleShotArmed = false;
-          paused = true;
-          el.pause.textContent = "Resume";
-          el.pause.classList.add("active");
-          updateSingleButton();
-        }
-      } else {
-        samples = frozenSamples;
-        if (!samples) {
-          drawTriggerLevel(plot);
-          drawScopeStatus(plot, {
-            waitingForTrigger:
-              settings.triggerMode !== "none" || singleShotArmed,
-          });
-          return;
-        }
+    function startRecording(single = false) {
+      if (singleShot && !single) {
+        setOption("triggerMode", "none");
       }
-
-      drawWaveform(samples, plot);
-      drawTriggerLevel(plot);
-      updateScopeMeasurements(samples);
-      drawScopeStatus(plot);
-    }
-
-    function drawSpectrumFrame(frameTime, width, height) {
-      const plot = blitGrid(width, height, { mode: "spectrum" });
-
-      let magnitudesDb;
-      if (!paused) {
-        magnitudesDb = computeAveragedSpectrum(spectrumTimeSamples(frameTime));
-        frozenSpectrum = magnitudesDb;
-        lastFrameTime = frameTime;
-      } else {
-        magnitudesDb = frozenSpectrum;
-        if (!magnitudesDb) {
-          drawSpectrumStatus(plot);
-          return;
-        }
-      }
-
-      updateSpectrumMeasurements(drawSpectrum(magnitudesDb, plot));
-      drawSpectrumStatus(plot);
-    }
-
-    function drawFrame(frameTime) {
-      requestAnimationFrame(drawFrame);
-
-      const width = canvas.width;
-      const height = canvas.height;
-
-      if (viewMode === "spectrum") {
-        drawSpectrumFrame(frameTime, width, height);
-      } else {
-        drawScopeFrame(frameTime, width, height);
-      }
-    }
-
-    // --- Actions / wiring ----------------------------------------------------
-    function updateSingleButton() {
-      el.single.classList.toggle("active", singleShotArmed);
-      el.single.textContent = singleShotArmed ? "Armed" : "Single";
-    }
-
-    function armSingleShot() {
-      readSettings();
-      if (settings.triggerMode === "none") {
-        el.triggerMode.value = "rising";
-        settings.triggerMode = "rising";
-      }
-
+      singleShot = single;
       paused = false;
-      el.pause.textContent = "Pause";
-      el.pause.classList.remove("active");
-      frozenSamples = null;
-      singleShotArmed = true;
-      updateSingleButton();
+      recording++;
+      nextTrigger = 1;
+      lastSpectrumEnd = -1;
+      if (microphone) {
+        written = end = recentSamples = 0;
+        capture?.port.postMessage(recording);
+      } else {
+        phaseTime = performance.now();
+        end = written - PERIOD + Math.floor(phaseOffset);
+      }
+      gridDirty = true;
+      updateActions();
     }
 
     function togglePause() {
-      paused = !paused;
-      el.pause.textContent = paused ? "Resume" : "Pause";
-      el.pause.classList.toggle("active", paused);
-      if (paused) {
-        if (frozenSamples) frozenSamples = frozenSamples.slice();
-        if (frozenSpectrum) frozenSpectrum = frozenSpectrum.slice();
-      } else {
-        singleShotArmed = false;
-        updateSingleButton();
+      if (paused) startRecording();
+      else pauseRecording();
+    }
+
+    // Controls share a single setting and display value for each stepper.
+    function stepper(id, label, values, format) {
+      const group = $(id);
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", label);
+      const caption = document.createElement("span");
+      caption.textContent = label;
+      const row = document.createElement("div");
+      row.className = "stepper";
+      const output = document.createElement("output");
+      output.id = id + "Value";
+      row.append(output);
+      group.append(caption, row);
+
+      function button(delta) {
+        const down = delta < 0;
+        const btn = document.createElement("button");
+        btn.id = id + (down ? "Down" : "Up");
+        btn.textContent = down ? "−" : "+";
+        btn.setAttribute("aria-label", (down ? "Decrease " : "Increase ") + label);
+        btn.onclick = () => {
+          settings[id] = values[values.indexOf(settings[id]) + delta];
+          refresh();
+          if (id === "volts") updateTrigger();
+          if (id === "fftWindow" || id === "averages") lastSpectrumEnd = -1;
+          if (id === "time" || id === "trigger" || id === "volts") nextTrigger = 1;
+          if (["volts", "time", "span", "dbDiv", "refLevel"].includes(id)) gridDirty = true;
+          requestDraw();
+        };
+        row.append(btn);
+        return btn;
       }
+
+      const down = button(-1);
+      const up = button(1);
+      function refresh(steps = values) {
+        values = steps;
+        const index = values.indexOf(settings[id]);
+        output.value = format(settings[id]);
+        down.disabled = index === 0;
+        up.disabled = index === values.length - 1;
+      }
+      refresh();
+      return refresh;
     }
 
-    createStepper({
-      valueId: "timeValue",
-      selectId: "time",
-      downId: "timeDown",
-      upId: "timeUp",
-    });
-    createStepper({
-      valueId: "voltsValue",
-      selectId: "volts",
-      downId: "voltsDown",
-      upId: "voltsUp",
-    });
-    createStepper({
-      valueId: "fftWindowValue",
-      selectId: "fftWindow",
-      downId: "fftWindowDown",
-      upId: "fftWindowUp",
-    });
-    createStepper({
-      valueId: "spanValue",
-      selectId: "span",
-      downId: "spanDown",
-      upId: "spanUp",
-    });
-    createStepper({
-      valueId: "dbDivValue",
-      selectId: "dbDiv",
-      downId: "dbDivDown",
-      upId: "dbDivUp",
-    });
-    createStepper({
-      valueId: "refLevelValue",
-      selectId: "refLevel",
-      downId: "refLevelDown",
-      upId: "refLevelUp",
-    });
-    createStepper({
-      valueId: "averagesValue",
-      selectId: "averages",
-      downId: "averagesDown",
-      upId: "averagesUp",
-    });
+    const duration = s => s >= 1 ? s + " s" : s >= 0.001 ? s * 1000 + " ms" : s * 1e6 + " µs";
+    stepper("time", "Time / div", [0.0001, 0.001, 0.005, 0.01, 0.1, 0.25], duration);
+    stepper("volts", "Volts / div", [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2],
+      v => v < 1 ? v * 1000 + " mV" : v + " V");
+    const refreshTrigger = stepper("trigger", "Trigger level", [0],
+      v => v.toFixed(settings.volts < 0.1 ? 2 : 1) + " V");
+    function updateTrigger() {
+      const scale = settings.volts < 0.1 ? 100 : 10;
+      const limit = settings.volts * V_DIVS / 2 * scale;
+      const level = Math.round(settings.trigger * scale);
+      settings.trigger = Math.max(-limit, Math.min(limit, level)) / scale;
+      refreshTrigger(Array.from({ length: 2 * limit + 1 }, (_, i) => (i - limit) / scale));
+    }
+    updateTrigger();
+    stepper("fftWindow", "Window length", [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2], duration);
+    stepper("span", "Span", [1000, 5000, 10000, 20000], v => v / 1000 + " kHz");
+    stepper("dbDiv", "dB / div", [5, 10, 15, 20, 30], v => v + " dB");
+    stepper("refLevel", "Ref level", [-40, -20, -10, 0], v => v + " dBFS");
+    stepper("averages", "Averages", [1, 2, 4, 8, 16, 32, 64], String);
 
-    for (const select of [
-      el.time,
-      el.volts,
-      el.triggerMode,
-      el.span,
-      el.dbDiv,
-      el.refLevel,
-      el.fftWindow,
-      el.windowType,
-      el.averages,
-    ]) {
-      select.addEventListener("change", readSettings);
+    // The guide draws small, independent examples only when a reader uses them.
+    function setupGuide() {
+      const path = (d, cls = "") => `<path d="${d}" class="${cls}"/>`;
+      const dot = (x, y, r = 4) => `<circle cx="${x}" cy="${y}" r="${r}" class="dot"/>`;
+
+      function wave(x, y, width, height, cycles, phase = 0, triangle = false) {
+        let d = "";
+        for (let i = 0; i <= 240; i++) {
+          const p = cycles * i / 240 + phase;
+          const value = triangle ? 1 - 4 * Math.abs(p % 1 - 0.5) : Math.sin(2 * Math.PI * p);
+          d += (i ? "L" : "M") + (x + width * i / 240).toFixed(2) + " " + (y - height * value).toFixed(2);
+        }
+        return path(d, "wave");
+      }
+
+      // The numbers are arrival order, independent of the samples' amplitudes.
+      const initialSamples = 7;
+      let newest = initialSamples;
+      function drawRing() {
+        const next = newest % 8;
+        let cells = "";
+        let svg = '<circle cx="150" cy="135" r="105" class="dashed"/>';
+        for (let slot = 0; slot < 8; slot++) {
+          const angle = slot * Math.PI / 4;
+          const x = 150 + 105 * Math.sin(angle);
+          const y = 135 - 105 * Math.cos(angle);
+          const id = slot < newest ? newest - 7 + (slot - next + 8) % 8 : "";
+          const latest = id === newest;
+          cells += `<td aria-current="${latest}">${id}</td>`;
+          svg += `<g class="${latest ? "newest" : ""}">` +
+            `<circle cx="${x}" cy="${y}" r="22"/>` +
+            `<text x="${x}" y="${y + 5}" text-anchor="middle">${id}</text></g>`;
+        }
+        svg += `<g transform="rotate(${next * 45} 150 135)">` +
+          path("M150 135 V59 M143 67 L150 59 L157 67", "wave") + "</g>";
+        $("ring-row").innerHTML = cells;
+        $("ring-view").innerHTML = svg;
+        const nextAction = newest < 8
+          ? `fill empty slot ${next + 1}`
+          : `replace sample ${newest - 7}`;
+        setText("ring-note", `Sample ${newest} is the newest. Sample ${newest + 1} will ${nextAction}.`);
+      }
+      $("add-sample").onclick = () => { newest++; drawRing(); };
+      $("reset-ring").onclick = () => { newest = initialSamples; drawRing(); };
+      drawRing();
+
+      function compare(first, second, drawExample, initial) {
+        function choose(useSecond) {
+          $(first).setAttribute("aria-pressed", String(!useSecond));
+          $(second).setAttribute("aria-pressed", String(useSecond));
+          drawExample(useSecond);
+        }
+        $(first).onclick = () => choose(false);
+        $(second).onclick = () => choose(true);
+        choose(initial);
+      }
+
+      // Six cycles in the example buffer. Each frame spans 1¾ cycles.
+      const period = 64;
+      const bufferSpan = 6 * period;
+      const frameSpan = 1.75 * period;
+      const plotWidth = 384;
+      let phase = 0;
+      let demoMode = "rising";
+
+      function nextDemoSample() {
+        // The clean signal crosses zero halfway between samples.
+        const signal = Math.sin(2 * Math.PI * (phase + 0.5) / period);
+        phase = (phase + 1) % period;
+        return signal + 0.07 * (2 * Math.random() - 1);
+      }
+      const buffer = Array.from({ length: bufferSpan + 1 }, nextDemoSample);
+
+      function drawTriggerDemo() {
+        let start = bufferSpan - frameSpan;
+        if (demoMode !== "none") {
+          const falling = demoMode === "falling";
+          // Search backward from the latest start that still fits a full frame.
+          while (start > 0) {
+            const before = buffer[start - 1], after = buffer[start];
+            if (falling ? before > 0 && after <= 0 : before < 0 && after >= 0) break;
+            start--;
+          }
+        }
+
+        const frame = buffer.slice(start, start + frameSpan + 1);
+        const left = 8 + plotWidth * start / bufferSpan;
+        const width = plotWidth * frameSpan / bufferSpan;
+        const right = left + width;
+        const y = (mid, value) => mid - 42 * value;
+        function tracePath(values, mid) {
+          const step = plotWidth / (values.length - 1);
+          return path(values.map((value, i) =>
+            `${i ? "L" : "M"}${(8 + i * step).toFixed(2)} ${y(mid, value).toFixed(2)}`
+          ).join(""), "wave");
+        }
+        $("edge-plots").innerHTML =
+          `<rect class="selection" x="${left}" y="4" width="${width}" height="108"/>` +
+          path("M8 58 H392 M8 216 H392", "dashed") +
+          path(`M${left} 4 V112 L8 162 M${right} 4 V112 L392 162`, "guides") +
+          tracePath(buffer, 58) + dot(left, y(58, frame[0])) +
+          tracePath(frame, 216) + dot(8, y(216, frame[0]));
+
+        setText("edge-note", `Showing samples ${start + 1} through ${start + frame.length} of ${buffer.length}.`);
+      }
+      function selectDemoMode(mode) {
+        demoMode = mode;
+        for (const button of $("edge-modes").children) {
+          button.setAttribute("aria-pressed", String(button.value === mode));
+        }
+        drawTriggerDemo();
+      }
+      for (const button of $("edge-modes").children) {
+        button.onclick = () => selectDemoMode(button.value);
+      }
+      $("edge-next").onclick = () => {
+        // A full cycle guarantees a new crossing. The extra samples shift the untriggered phase.
+        const advance = period + 23;
+        buffer.splice(0, advance);
+        for (let i = 0; i < advance; i++) buffer.push(nextDemoSample());
+        drawTriggerDemo();
+      };
+      selectDemoMode(demoMode);
+
+      compare("slow-wave", "fast-wave", fast => {
+        const cycles = fast ? 3 : 1.5;
+        const width = 272 / cycles;
+        $("time-trace").innerHTML =
+          path(`M88 36 V27 h${width} v9`) +
+          `<text x="${88 + width / 2}" y="18">One cycle</text>` +
+          wave(88, 106, 272, 60, cycles);
+        setText("time-note", fast ? "Three cycles in 20 ms. Each cycle lasts about 6.67 ms."
+          : "One and a half cycles in 20 ms. Each cycle lasts about 13.33 ms.");
+      }, true);
+
+      compare("pure-tone", "rich-tone", triangle => {
+        let svg = path("M54 61 H360", "dashed") + wave(54, 61, 306, 32, 3, 0, triangle) +
+          path("M54 143 V243 H360");
+        const dbY = db => 143 - db * 100 / 60;
+        for (let db = 0; db > -60; db -= 20) svg += path(`M54 ${dbY(db)} H360`, "dashed");
+        for (let i = 0; i <= 6; i++) svg += path(`M${54 + 51 * i} 243 v6`);
+        for (const n of triangle ? [1, 3, 5] : [1]) {
+          const amplitude = GENERATOR_PEAK_VOLTS * (triangle ? 8 / (Math.PI * n) ** 2 : 1);
+          const x = 54 + n * 51;
+          const y = dbY(20 * Math.log10(amplitude));
+          svg += path(`M${x} 243 V${y}`, "wave") + dot(x, y);
+        }
+        $("tone-view").innerHTML = svg;
+        setText("tone-note", triangle ? "The triangle repeats 150 times per second. Look for the smaller peaks at 450 and 750 Hz."
+          : "The sine wave repeats 150 times per second. Its only peak is at 150 Hz.");
+      }, true);
     }
 
-    $("triggerDown").onclick = () => bumpTriggerLevel(-1);
-    $("triggerUp").onclick = () => bumpTriggerLevel(1);
-    el.single.onclick = armSingleShot;
-    el.tabScope.onclick = () => setViewMode("scope");
-    el.tabSpectrum.onclick = () => setViewMode("spectrum");
-    el.input.onchange = setupAudio;
-    el.pause.onclick = togglePause;
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    function selectTab(tab) {
+      view = tab.id.slice(4);
+      for (const item of tabs) {
+        item.setAttribute("aria-selected", String(item === tab));
+        item.tabIndex = item === tab ? 0 : -1;
+      }
+      $("instrument").hidden = view === "help";
+      $("help").hidden = view !== "help";
+      if (view !== "scope" && isArmed()) {
+        singleShot = false;
+        updateActions();
+      }
+      if (view === "help") {
+        if (!$("ring-view").hasChildNodes()) setupGuide();
+        return;
+      }
+      $("instrument").setAttribute("aria-labelledby", tab.id);
+      for (const mode of ["scope", "spectrum"]) {
+        $(mode + "-controls").hidden = mode !== view;
+        $("readouts-" + mode).hidden = mode !== view;
+      }
+      $("single").hidden = view !== "scope";
+      // bufferMap.hidden = view !== "scope";
+      canvas.setAttribute("aria-label", view === "scope"
+        ? "Signal amplitude versus time" : "Level in dBFS versus frequency");
+      phaseTime = performance.now();
+      gridDirty = true;
+      requestDraw();
+    }
 
-    document.addEventListener("keydown", (event) => {
-      if (event.code === "Space" && event.target.tagName !== "INPUT") {
+    tabs.forEach((tab, index) => {
+      tab.onclick = () => selectTab(tab);
+      tab.onkeydown = event => {
+        const keys = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 };
+        if (!(event.key in keys)) return;
         event.preventDefault();
-        el.pause.click();
-      }
+        const target = tabs[(keys[event.key] + tabs.length) % tabs.length];
+        target.focus();
+        selectTab(target);
+      };
     });
 
-    setViewMode("scope");
-    generatorMode = el.input.value !== "microphone";
-    syncGeneratorSettings();
-    readSettings();
-    drawFrame(0);
+    function setOption(id, value) {
+      settings[id] = value;
+      for (const button of $(id).children) {
+        button.setAttribute("aria-pressed", String(button.value === value));
+      }
+    }
+
+    $("input").onclick = event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      // Allow retrying a failed microphone request without restarting a live input.
+      if (settings.input === button.value && !(microphone && !audioCtx)) return;
+      setOption("input", button.value);
+      selectInput();
+    };
+    $("triggerMode").onclick = event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      setOption("triggerMode", button.value);
+      phaseTime = performance.now();
+      nextTrigger = 1;
+      // An explicit selection made on a frozen sweep takes priority on Resume.
+      if (paused || settings.triggerMode === "none") singleShot = false;
+      updateActions();
+    };
+    $("windowType").onchange = () => {
+      settings.windowType = $("windowType").value;
+      lastSpectrumEnd = -1;
+      requestDraw();
+    };
+    $("pause").onclick = togglePause;
+    $("single").onclick = () => startRecording(!isArmed());
+    document.addEventListener("keydown", event => {
+      if (view === "help" || event.code !== "Space" || event.repeat ||
+          event.target.closest("select, button")) return;
+      event.preventDefault();
+      togglePause();
+    });
+
+    const plotObserver = new ResizeObserver(() => {
+      if (view === "help") return;
+      resizePlot();
+      requestDraw();
+    });
+    plotObserver.observe(grid);
+    plotObserver.observe(document.querySelector(".tabs"));
+    setOption("input", settings.input);
+    setOption("triggerMode", settings.triggerMode);
+    selectInput();
   </script>
 </body>
 </html>
